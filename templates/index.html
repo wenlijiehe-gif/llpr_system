@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>轻量级车牌识别停车系统</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    
+    <style>
+        /* 遮罩层 */
+        .modal-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6); z-index: 9999; justify-content: center; align-items: center;
+        }
+        /* 弹窗卡片 */
+        .modal-card {
+            background: white; padding: 25px; border-radius: 16px; width: 85%; max-width: 350px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3); animation: slideUp 0.3s ease;
+        }
+        @keyframes slideUp { from {transform: translateY(20px); opacity: 0;} to {transform: translateY(0); opacity: 1;} }
+        
+        .modal-title-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .modal-title-bar h3 { margin: 0; font-size: 1.2rem; color: #333; }
+        
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 8px; font-weight: bold; color: #555; font-size: 0.9rem; }
+        .form-group input, .form-group select { 
+            width: 100%; padding: 10px; box-sizing: border-box; 
+            border: 1px solid #ddd; border-radius: 8px; font-size: 1rem;
+            background-color: #f9f9f9;
+        }
+        
+        .btn-member-submit { 
+            background: linear-gradient(135deg, #007bff, #0056b3); 
+            color: white; border: none; padding: 12px; border-radius: 8px; 
+            cursor: pointer; width: 100%; font-size: 1rem; font-weight: bold; margin-top: 10px;
+        }
+        .btn-member-close { 
+            background: transparent; color: #999; border: none; 
+            margin-top: 15px; width: 100%; cursor: pointer; font-size: 0.9rem;
+        }
+        
+        /* 首页的会员入口按钮样式 */
+        .btn-member-entry {
+            background: linear-gradient(135deg, #ffd700, #ffa500);
+            color: #8a5a00; border: none; padding: 8px 15px; 
+            border-radius: 20px; font-weight: bold; font-size: 0.9rem;
+            box-shadow: 0 4px 10px rgba(255, 165, 0, 0.3);
+            display: flex; align-items: center; gap: 5px;
+            margin: 0 auto 15px auto; cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <div class="status-bar">
+        <div class="status-right">
+            <span id="status-speed">0.0 KB/s</span>
+            
+            <span>HD</span>
+            <span>5G</span>
+            
+            <span class="signal" id="status-signal">●●●●●</span>
+            
+            <span id="status-battery-level">100%</span>
+            <span class="battery" id="status-battery-icon">🔋</span>
+            
+            <span id="status-time" style="margin-left: 5px; font-weight:bold;">12:00</span>
+        </div>
+    </div>
+
+    <div class="header">
+        <div class="header-left">
+            <div class="check-icon">✓</div>
+            <span class="header-title">轻量级车牌识别停车系统</span>
+        </div>
+        <div class="header-right">
+            <a href="/history" style="text-decoration: none;">
+                <span class="icon" title="历史记录">🕒</span>
+            </a>
+            <span class="icon">💼</span>
+        </div>
+    </div>
+
+    <div class="main-container">
+        
+        <button onclick="showMemberModal()" class="btn-member-entry">
+            <span>👑</span> 办理/查询会员
+        </button>
+
+        <div class="modal-dialog">
+            <div class="modal-header">
+                <span class="car-icon">🚗</span>
+                <h2 class="modal-title">车辆通行识别</h2>
+            </div>
+            
+            <p class="modal-instruction">拍照或上传车辆图片,享受智能便捷生活</p>
+            
+            <form action="/detect" method="post" enctype="multipart/form-data" id="uploadForm">
+                <div class="radio-group">
+                    <label class="radio-label">
+                        <input type="radio" name="action_type" value="entry" checked>
+                        <span class="radio-text">入场</span>
+                    </label>
+                    <label class="radio-label">
+                        <input type="radio" name="action_type" value="exit">
+                        <span class="radio-text">出场</span>
+                    </label>
+                </div>
+                
+                <input type="file" name="image" id="fileInput" accept="image/*" required style="display:none" onchange="handleFileSelect(this)">
+                
+                <div class="action-buttons">
+                    <button type="button" class="btn-camera" onclick="openCamera()">
+                        <span class="btn-icon">📷</span>
+                        <span>拍照</span>
+                    </button>
+                    <button type="button" class="btn-upload" onclick="document.getElementById('fileInput').click()">
+                        <span class="btn-icon">📁</span>
+                        <span>上传图片</span>
+                    </button>
+                </div>
+                
+                <div id="cameraArea" class="camera-area" style="display: none;">
+                    <video id="video" autoplay playsinline></video>
+                    <canvas id="canvas" style="display: none;"></canvas>
+                    <div class="camera-controls">
+                        <button type="button" class="btn-capture" onclick="capturePhoto()">
+                            <span class="btn-icon">📸</span>
+                            <span>拍照</span>
+                        </button>
+                        <button type="button" class="btn-switch-camera" onclick="switchCamera()" style="display: none;">
+                            <span class="btn-icon">🔄</span>
+                        </button>
+                        <button type="button" class="btn-cancel-camera" onclick="closeCamera()">
+                            <span class="btn-icon">✕</span>
+                            <span>取消</span>
+                        </button>
+                    </div>
+                </div>
+                
+                <div id="previewArea" class="preview-area" style="display: none;">
+                    <img id="preview" src="#" alt="预览">
+                    <div class="preview-controls">
+                        <button type="button" class="btn-retake" onclick="retakePhoto()">重新拍照</button>
+                        <button type="submit" class="btn-submit">开始识别</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="nav-bar">
+        <div class="nav-item" onclick="history.back()">←</div>
+        
+        <div class="nav-item" onclick="window.location.href='/search'">🔍</div>
+        
+        <div class="nav-item" onclick="alert('菜单功能开发中...')">☰</div>
+        
+        <div class="nav-item">13</div>
+        
+        <div class="nav-item" onclick="window.location.href='/'">🏠</div>
+    </div>
+
+    <style>
+        .nav-item { cursor: pointer; transition: background 0.2s; }
+        .nav-item:active { background-color: #ddd; }
+    </style>
+
+    <div id="memberModal" class="modal-overlay">
+        <div class="modal-card">
+            <div class="modal-title-bar">
+                <h3>📝 会员登记</h3>
+                <span style="cursor:pointer; font-size:1.5rem;" onclick="closeMemberModal()">×</span>
+            </div>
+            
+            <div class="form-group">
+                <label>车牌号码</label>
+                <input type="text" id="m_plate" placeholder="例如：湘A88888">
+            </div>
+            
+            <div class="form-group">
+                <label>会员等级</label>
+                <select id="m_type">
+                    <option value="普通车辆">🚗 普通车辆 (重置)</option>
+                    <option value="GOLD">🥇 金卡会员 (5折)</option>
+                    <option value="PLATINUM">💎 白金会员 (免费)</option>
+                    <option value="SILVER">🥈 银卡会员 (8折)</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>车主姓名 (选填)</label>
+                <input type="text" id="m_name" placeholder="请输入姓名">
+            </div>
+
+            <button class="btn-member-submit" onclick="submitMember()">确认提交</button>
+            <button class="btn-member-close" onclick="closeMemberModal()">取消</button>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // ✨ 新增：会员弹窗 JS 逻辑
+        // ==========================================
+        function showMemberModal() {
+            document.getElementById('memberModal').style.display = 'flex';
+        }
+
+        function closeMemberModal() {
+            document.getElementById('memberModal').style.display = 'none';
+        }
+
+        function submitMember() {
+            const data = {
+                plate_number: document.getElementById('m_plate').value,
+                vehicle_type: document.getElementById('m_type').value,
+                owner_name: document.getElementById('m_name').value
+            };
+
+            if(!data.plate_number) { 
+                alert('请输入车牌号码'); 
+                return; 
+            }
+
+            // 发送请求给后端
+            fetch('/api/register_member', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(data)
+            })
+            .then(res => res.json())
+            .then(res => {
+                if(res.success) {
+                    alert('✅ ' + res.msg);
+                    closeMemberModal();
+                    // 清空输入框
+                    document.getElementById('m_plate').value = '';
+                    document.getElementById('m_name').value = '';
+                } else {
+                    alert('❌ ' + res.msg);
+                }
+            })
+            .catch(err => {
+                alert('网络请求失败，请检查服务器');
+                console.error(err);
+            });
+        }
+
+        // ==========================================
+        // 原有逻辑：摄像头与图片上传
+        // ==========================================
+        let stream = null;
+        let currentFacingMode = 'environment'; // 'user' 前置, 'environment' 后置
+        
+        // 处理文件选择
+        function handleFileSelect(input) {
+            var preview = document.getElementById('preview');
+            var previewArea = document.getElementById('previewArea');
+            var cameraArea = document.getElementById('cameraArea');
+            
+            if (input.files && input.files[0]) {
+                var reader = new FileReader();
+                reader.onload = function(e) {
+                    preview.src = e.target.result;
+                    previewArea.style.display = 'block';
+                    cameraArea.style.display = 'none';
+                };
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+        
+        // 打开摄像头
+        function openCamera() {
+            var cameraArea = document.getElementById('cameraArea');
+            var previewArea = document.getElementById('previewArea');
+            var modalDialog = document.querySelector('.modal-dialog');
+            
+            // 隐藏预览区域
+            previewArea.style.display = 'none';
+            
+            // 显示摄像头区域
+            cameraArea.style.display = 'block';
+            
+            // 请求摄像头权限
+            const constraints = {
+                video: {
+                    facingMode: currentFacingMode,
+                    width: { ideal: 1280 },
+                    height: { ideal: 720 }
+                }
+            };
+            
+            navigator.mediaDevices.getUserMedia(constraints)
+                .then(function(mediaStream) {
+                    stream = mediaStream;
+                    var video = document.getElementById('video');
+                    video.srcObject = mediaStream;
+                    video.play();
+                    
+                    // 显示切换摄像头按钮（如果支持）
+                    checkCameraSupport();
+                })
+                .catch(function(err) {
+                    console.error('无法访问摄像头:', err);
+                    alert('无法访问摄像头，请检查权限设置或使用上传图片功能');
+                    closeCamera();
+                });
+        }
+        
+        // 检查摄像头支持
+        function checkCameraSupport() {
+            navigator.mediaDevices.enumerateDevices().then(function(devices) {
+                var videoDevices = devices.filter(device => device.kind === 'videoinput');
+                var switchBtn = document.querySelector('.btn-switch-camera');
+                if (videoDevices.length > 1) {
+                    switchBtn.style.display = 'inline-flex';
+                }
+            });
+        }
+        
+        // 切换摄像头
+        function switchCamera() {
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+            }
+            
+            currentFacingMode = currentFacingMode === 'environment' ? 'user' : 'environment';
+            openCamera();
+        }
+        
+        // 拍照
+        function capturePhoto() {
+            var video = document.getElementById('video');
+            var canvas = document.getElementById('canvas');
+            var preview = document.getElementById('preview');
+            var previewArea = document.getElementById('previewArea');
+            var cameraArea = document.getElementById('cameraArea');
+            
+            // 设置canvas尺寸
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            
+            // 绘制当前视频帧到canvas
+            var ctx = canvas.getContext('2d');
+            
+            // 如果是前置摄像头，需要镜像翻转
+            if (currentFacingMode === 'user') {
+                ctx.translate(canvas.width, 0);
+                ctx.scale(-1, 1);
+            }
+            
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            
+            // 如果是前置摄像头，恢复变换
+            if (currentFacingMode === 'user') {
+                ctx.setTransform(1, 0, 0, 1, 0, 0);
+            }
+            
+            // 转换为blob并创建File对象
+            canvas.toBlob(function(blob) {
+                // 创建File对象
+                var file = new File([blob], 'camera-photo.jpg', { type: 'image/jpeg' });
+                
+                // 创建FileList（使用DataTransfer）
+                var dataTransfer = new DataTransfer();
+                dataTransfer.items.add(file);
+                
+                // 设置到file input
+                var fileInput = document.getElementById('fileInput');
+                fileInput.files = dataTransfer.files;
+                
+                // 显示预览（预览时镜像显示，更自然）
+                var previewCanvas = document.createElement('canvas');
+                previewCanvas.width = canvas.width;
+                previewCanvas.height = canvas.height;
+                var previewCtx = previewCanvas.getContext('2d');
+                previewCtx.translate(previewCanvas.width, 0);
+                previewCtx.scale(-1, 1);
+                previewCtx.drawImage(canvas, 0, 0);
+                preview.src = previewCanvas.toDataURL('image/jpeg');
+                
+                previewArea.style.display = 'block';
+                
+                // 关闭摄像头
+                closeCamera();
+            }, 'image/jpeg', 0.9);
+        }
+        
+        // 关闭摄像头
+        function closeCamera() {
+            var cameraArea = document.getElementById('cameraArea');
+            cameraArea.style.display = 'none';
+            
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+                stream = null;
+            }
+            
+            var video = document.getElementById('video');
+            if (video.srcObject) {
+                video.srcObject = null;
+            }
+        }
+        
+        // 重新拍照
+        function retakePhoto() {
+            var previewArea = document.getElementById('previewArea');
+            previewArea.style.display = 'none';
+            
+            // 清空file input
+            var fileInput = document.getElementById('fileInput');
+            fileInput.value = '';
+            
+            // 重新打开摄像头
+            openCamera();
+        }
+        
+        // 页面卸载时关闭摄像头
+        window.addEventListener('beforeunload', function() {
+            closeCamera();
+        });
+
+        // ==========================================
+// ✨ 新增：状态栏动态模拟脚本
+// ==========================================
+
+function initStatusBar() {
+    // 1. 实时系统时间
+    function updateTime() {
+        const now = new Date();
+        const hours = String(now.getHours()).padStart(2, '0');
+        const minutes = String(now.getMinutes()).padStart(2, '0');
+        const timeElement = document.getElementById('status-time');
+        if(timeElement) timeElement.textContent = `${hours}:${minutes}`;
+    }
+    setInterval(updateTime, 1000);
+    updateTime(); // 立即执行一次
+
+    // 2. 模拟网速跳动 (Web无法获取真实网速)
+    function simulateNetworkSpeed() {
+        const speedElement = document.getElementById('status-speed');
+        if(speedElement) {
+            // 生成 0.1 ~ 5.0 MB/s 之间的随机数
+            const speed = (Math.random() * 5).toFixed(1); 
+            speedElement.textContent = `${speed} M/s`;
+        }
+    }
+    setInterval(simulateNetworkSpeed, 2000); // 每2秒跳动一次
+
+    // 3. 尝试获取真实电量 (仅部分安卓/PC浏览器支持)
+    if ('getBattery' in navigator) {
+        navigator.getBattery().then(function(battery) {
+            function updateBattery() {
+                const level = Math.round(battery.level * 100);
+                const levelEl = document.getElementById('status-battery-level');
+                const iconEl = document.getElementById('status-battery-icon');
+                
+                if(levelEl) levelEl.textContent = `${level}%`;
+                
+                // 根据电量变色或变图标
+                if(battery.charging) {
+                    if(iconEl) iconEl.textContent = '⚡'; // 充电中
+                } else if (level < 20) {
+                    if(iconEl) iconEl.textContent = '🪫'; // 低电量
+                } else {
+                    if(iconEl) iconEl.textContent = '🔋';
+                }
+            }
+            updateBattery();
+            // 监听电量变化
+            battery.addEventListener('levelchange', updateBattery);
+            battery.addEventListener('chargingchange', updateBattery);
+        });
+        } else {
+            console.log("当前浏览器不支持电池API，保持显示默认值");
+        }
+    }
+
+    // 页面加载完成后启动状态栏逻辑
+        document.addEventListener('DOMContentLoaded', initStatusBar);
+    </script>
+</body>
+</html>

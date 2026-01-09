@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>停车记录看板</title>
+    <style>
+        body { font-family: 'Microsoft YaHei', sans-serif; background-color: #f4f4f9; padding: 20px; }
+        .container { max-width: 1200px; margin: 0 auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        h1 { text-align: center; color: #333; }
+        
+        /* 表格样式 */
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { padding: 12px; text-align: center; border-bottom: 1px solid #ddd; } /* 改为居中对齐 */
+        th { background-color: #007bff; color: white; }
+        tr:hover { background-color: #f1f1f1; }
+        
+        /* 图片缩略图样式 */
+        .thumb { width: 80px; height: 60px; object-fit: cover; border-radius: 4px; cursor: pointer; transition: 0.2s; border: 1px solid #ddd;}
+        .thumb:hover { transform: scale(2.5); z-index: 100; position: relative; box-shadow: 0 5px 15px rgba(0,0,0,0.3); }
+        
+        /* 状态标签样式 */
+        .tag { padding: 4px 8px; border-radius: 4px; font-size: 0.85em; font-weight: bold; }
+        .tag-entry { background-color: #e3f2fd; color: #0d47a1; border: 1px solid #bbdefb; } /* 停车中-蓝色 */
+        .tag-exit { background-color: #e8f5e9; color: #1b5e20; border: 1px solid #c8e6c9; }  /* 已完成-绿色 */
+
+        .price-tag { font-weight: bold; color: #d32f2f; }
+        .duration-tag { color: #555; font-size: 0.9em; }
+
+        .btn-home { display: inline-block; padding: 10px 20px; background-color: #6c757d; color: white; text-decoration: none; border-radius: 5px; margin-bottom: 15px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="/" class="btn-home">⬅ 返回首页</a>
+        <h1>🚗 停车历史记录</h1>
+
+        <table id="recordsTable">
+            <thead>
+                <tr>
+                    <th style="width: 50px;">ID</th>
+                    <th>抓拍图片</th>
+                    <th>车牌号码</th>
+                    <th>会员等级</th> <th>入场时间</th>
+                    <th>状态</th>
+                    <th>停车时长</th> 
+                    <th>费用</th>
+                </tr>
+            </thead>
+            <tbody>
+                </tbody>
+        </table>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            fetchRecords();
+        });
+
+        function fetchRecords() {
+            fetch('/api/records?limit=50') 
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success || data.code === 200) { 
+                        const list = data.records || data.data || [];
+                        renderTable(list);
+                    } else {
+                        // alert('获取数据失败'); // 暂时注释掉报错，避免烦人
+                    }
+                })
+                .catch(error => console.error('Error:', error));
+        }
+
+        // 格式化时间函数
+        function formatTime(timeStr) {
+            if (!timeStr) return '-';
+            const date = new Date(timeStr); 
+            if (isNaN(date.getTime())) return timeStr;
+            // 格式化为：12-24 14:30
+            return date.toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }); 
+        }
+
+        function renderTable(records) {
+            const tbody = document.querySelector('#recordsTable tbody');
+            tbody.innerHTML = ''; 
+
+            records.forEach(record => {
+                // 1. 准备数据
+                const entryTime = record.entry_time || record.time || '';
+                const plateNumber = record.plate_number || '未知';
+                // 获取后端传来的类型，如果没有则默认为普通
+                const vehicleType = record.vehicle_type || '普通车辆'; 
+                
+                // 2. 车牌显示
+                let plateHtml = `<span style="font-weight:bold; font-size:1.1em; color:#333;">${plateNumber}</span>`;
+                if (plateNumber.startsWith('临')) {
+                    plateHtml += '<span style="background:#ff9800; color:white; font-size:0.7em; padding:2px 5px; border-radius:4px; margin-left:5px; vertical-align:middle;">虚拟</span>';
+                }
+
+                // 3. ✨✨✨ 新增：会员等级徽章逻辑 ✨✨✨
+                let memberHtml = '<span style="background:#f0f0f0; color:#999; padding:4px 8px; border-radius:4px; font-size:0.85em;">普通车辆</span>';
+                
+                if (vehicleType === 'PLATINUM') {
+                    memberHtml = '<span style="background:linear-gradient(135deg, #333, #000); color:#ffd700; padding:4px 8px; border-radius:4px; font-size:0.85em; font-weight:bold; border:1px solid #ffd700;">💎 白金会员</span>';
+                } else if (vehicleType === 'GOLD') {
+                    memberHtml = '<span style="background:#ffd700; color:#8a5a00; padding:4px 8px; border-radius:4px; font-size:0.85em; font-weight:bold;">🥇 金卡会员</span>';
+                } else if (vehicleType === 'SILVER') {
+                    memberHtml = '<span style="background:#e0e0e0; color:#555; padding:4px 8px; border-radius:4px; font-size:0.85em; font-weight:bold;">🥈 银卡会员</span>';
+                }
+
+                // 4. 状态与时长
+                let statusHtml = '';
+                let durationText = '-';
+                let feeText = '-';
+
+                if (record.exit_time) {
+                    statusHtml = '<span class="tag tag-exit">已完成</span>';
+                    durationText = record.duration_minutes + ' 分钟';
+                    feeText = `¥ ${record.fee}`;
+                } else {
+                    statusHtml = '<span class="tag tag-entry">停车中</span>';
+                    if (entryTime) {
+                        const diffMins = Math.floor((new Date() - new Date(entryTime)) / 60000);
+                        if (diffMins < 60) {
+                            durationText = `已停 ${diffMins} 分`;
+                        } else {
+                            durationText = `已停 ${(diffMins/60).toFixed(1)} 小时`;
+                        }
+                        durationText = `<span style="color:#0288d1">${durationText}</span>`;
+                    }
+                }
+
+                // 5. 图片链接 (兼容 entry_image_path)
+                let imgSrc = record.image_path || record.entry_image_path || '';
+                if(imgSrc && !imgSrc.startsWith('/')) imgSrc = '/' + imgSrc;
+
+                // 6. 插入行 (注意增加了 memberHtml 这一列)
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${record.id}</td>
+                    <td>${imgSrc ? `<a href="${imgSrc}" target="_blank"><img src="${imgSrc}" class="thumb"></a>` : '-'}</td>
+                    <td>${plateHtml}</td>
+                    <td>${memberHtml}</td> <td style="font-size:0.9em; color:#666;">${formatTime(entryTime)}</td>
+                    <td>${statusHtml}</td>
+                    <td>${durationText}</td>
+                    <td class="price-tag">${feeText}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+    </script>
+</body>
+</html>

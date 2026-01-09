@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>识别结果</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <!-- 状态栏 -->
+    <div class="status-bar">
+        <span class="time">12:51</span>
+        <div class="status-right">
+            <span>60.2 KB/s</span>
+            <span>HD</span>
+            <span>5G</span>
+            <span class="signal">●●●●●</span>
+            <span>100%</span>
+            <span class="battery">🔋</span>
+        </div>
+    </div>
+
+    <!-- 头部 -->
+    <div class="header">
+        <div class="header-left">
+            <div class="check-icon">✓</div>
+            <span class="header-title">识别结果</span>
+        </div>
+        <div class="header-right">
+            <span class="icon">🔄</span>
+            <span class="icon">💼</span>
+        </div>
+    </div>
+
+    <!-- 主内容区域 -->
+    <div class="main-container">
+        {% if error %}
+        <div class="error-message">
+            <h3>❌ 错误</h3>
+            <p>{{ error }}</p>
+            <a href="/">
+                <button class="btn-return">返回首页</button>
+            </a>
+        </div>
+        {% else %}
+        <!-- 识别状态 -->
+        <div class="recognition-status">
+            <span class="status-icon">✓</span>
+            <span class="status-text">识别完成</span>
+        </div>
+
+        <!-- 车辆图片 -->
+        {% if image_filename %}
+        <div class="vehicle-image-container">
+            <img src="{{ url_for('static', filename='uploads/' + image_filename) }}" 
+                 alt="车辆图片" class="vehicle-image">
+        </div>
+        {% endif %}
+
+        <!-- 识别结果 -->
+        <div class="result-section">
+            <div class="result-item">
+                <label>车牌号码:</label>
+                <div class="plate-number-box">{{ plate_number }}</div>
+            </div>
+            
+            <div class="result-item">
+                <label>置信度: {{ confidence }}</label>
+            </div>
+            
+            {% if plate_image_filename %}
+            <div class="result-item">
+                <label>车牌区域:</label>
+                <img src="{{ url_for('static', filename='uploads/' + plate_image_filename) }}" 
+                     alt="车牌区域" class="plate-image">
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- 入场记录 -->
+        <div class="entry-record">
+            <div class="record-header">
+                <span class="money-icon">💰</span>
+                <h3>入场记录</h3>
+            </div>
+            
+            {% if action_type == 'entry' %}
+            <div class="record-item">
+                <strong>入场时间:</strong> {{ entry_time }}
+            </div>
+            <div class="record-item">
+                <strong>当前费用:</strong> 
+                <span class="fee-free">{{ fee_display }}</span>
+            </div>
+            <div class="record-item">
+                <strong>停车时长:</strong> {{ duration_minutes }}分钟, 未超过免费时长15分钟
+            </div>
+            <div class="record-item">
+                <strong>当前状态:</strong> 
+                <span class="status-allowed">允许通行</span>
+            </div>
+            {% else %}
+            <div class="record-item">
+                <strong>入场时间:</strong> {{ entry_time }}
+            </div>
+            <div class="record-item">
+                <strong>出场时间:</strong> {{ exit_time }}
+            </div>
+            <div class="record-item">
+                <strong>停车时长:</strong> {{ duration_minutes }}分钟
+            </div>
+            <div class="record-item">
+                <strong>当前费用:</strong> 
+                <span class="fee-amount">{{ fee_display }}</span>
+            </div>
+            <div class="record-item">
+                <strong>当前状态:</strong> 
+                <span class="status-allowed">{{ status }}</span>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- 返回按钮 -->
+        <a href="/">
+            <button class="btn-return">返回首页</button>
+        </a>
+        {% endif %}
+    </div>
+
+    <!-- 底部导航栏 -->
+    <div class="nav-bar">
+        <div class="nav-item">←</div>
+        <div class="nav-item">🔍</div>
+        <div class="nav-item">☰</div>
+        <div class="nav-item">13</div>
+        <div class="nav-item">🏠</div>
+    </div>
+</body>
+</html>

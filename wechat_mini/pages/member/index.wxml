@@ -1,0 +1,26 @@
+<view class="container">
+  <view class="header">👑 会员中心</view>
+  
+  <view class="form-box">
+    <view class="input-group">
+      <text class="label">车牌号码</text>
+      <input class="input" placeholder="请输入车牌 (如湘A...)" bindinput="bindPlateInput" />
+    </view>
+
+    <view class="input-group">
+      <text class="label">会员类型</text>
+      <picker bindchange="bindTypeChange" value="{{typeIndex}}" range="{{types}}">
+        <view class="picker">
+          {{types[typeIndex]}} ▾
+        </view>
+      </picker>
+    </view>
+
+    <view class="input-group">
+      <text class="label">车主姓名</text>
+      <input class="input" placeholder="选填" bindinput="bindNameInput" />
+    </view>
+
+    <button class="btn-submit" bindtap="submitMember">立即开通</button>
+  </view>
+</view>

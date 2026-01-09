@@ -1,0 +1,45 @@
+<view class="container">
+  <view class="title">🅿️ 智能停车助手</view>
+
+  <view class="camera-box" bindtap="chooseImage">
+    <image wx:if="{{imageSrc}}" src="{{imageSrc}}" mode="aspectFit" class="preview-img"></image>
+    <view wx:else class="placeholder">
+      <text class="icon">📷</text>
+      <text>点击拍摄或上传车牌</text>
+    </view>
+  </view>
+
+  <view class="btn-group">
+    <button class="btn btn-entry" bindtap="uploadImage" data-type="entry">车辆入场</button>
+    <button class="btn btn-exit" bindtap="uploadImage" data-type="exit">车辆出场</button>
+    <button size="mini" type="default" style="margin-top:20px" bindtap="goToMember">办理会员</button>
+  </view>
+
+  <view class="result-box" wx:if="{{result}}">
+    <view class="row">
+      <text class="label">车牌号码：</text>
+      <text class="value {{result.is_virtual ? 'virtual-text' : ''}}">{{result.plate_number}}</text>
+      
+      <view wx:if="{{result.is_virtual}}" class="tag">虚拟</view>
+      
+      <view wx:if="{{result.member_type == 'PLATINUM'}}" class="tag-member member-platinum">💎白金</view>
+      <view wx:elif="{{result.member_type == 'GOLD'}}" class="tag-member member-gold">🥇金卡</view>
+      <view wx:elif="{{result.member_type == 'SILVER'}}" class="tag-member member-silver">🥈银卡</view>
+    </view>
+
+    <view class="row">
+      <text class="label">当前状态：</text>
+      <text class="value">{{result.status}}</text>
+    </view>
+
+    <view class="row" wx:if="{{result.fee > 0}}">
+      <text class="label">停车费用：</text>
+      <text class="value price">¥{{result.fee}}</text>
+    </view>
+    
+    <view class="row" wx:if="{{result.duration}}">
+      <text class="label">停车时长：</text>
+      <text class="value">{{result.duration}} 分钟</text>
+    </view>
+  </view>
+</view>
