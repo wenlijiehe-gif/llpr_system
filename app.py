@@ -55,6 +55,12 @@ def index():
     """首页"""
     return render_template('index.html')
 
+# ✨✨✨ 新增：搜索页面路由 (防止点击放大镜报错) ✨✨✨
+@app.route('/search')
+def search_page():
+    # 暂时重用 records.html，或者你可以写一个 search.html
+    return render_template('records.html')
+
 @app.route('/history')
 def history_page():
     """停车记录可视化的页面"""

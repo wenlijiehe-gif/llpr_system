@@ -7,32 +7,31 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
-    <!-- 状态栏 -->
     <div class="status-bar">
-        <span class="time">12:51</span>
         <div class="status-right">
-            <span>60.2 KB/s</span>
+            <span id="status-speed">0.0 KB/s</span>
             <span>HD</span>
             <span>5G</span>
-            <span class="signal">●●●●●</span>
-            <span>100%</span>
-            <span class="battery">🔋</span>
+            <span class="signal" id="status-signal">●●●●●</span>
+            <span id="status-battery-level">100%</span>
+            <span class="battery" id="status-battery-icon">🔋</span>
+            <span id="status-time" style="margin-left: 5px; font-weight:bold;">12:00</span>
         </div>
     </div>
 
-    <!-- 头部 -->
     <div class="header">
         <div class="header-left">
             <div class="check-icon">✓</div>
             <span class="header-title">识别结果</span>
         </div>
         <div class="header-right">
-            <span class="icon">🔄</span>
+            <a href="/history" style="text-decoration: none;">
+                <span class="icon" title="历史记录">🕒</span>
+            </a>
             <span class="icon">💼</span>
         </div>
     </div>
 
-    <!-- 主内容区域 -->
     <div class="main-container">
         {% if error %}
         <div class="error-message">
@@ -43,13 +42,11 @@
             </a>
         </div>
         {% else %}
-        <!-- 识别状态 -->
         <div class="recognition-status">
             <span class="status-icon">✓</span>
             <span class="status-text">识别完成</span>
         </div>
 
-        <!-- 车辆图片 -->
         {% if image_filename %}
         <div class="vehicle-image-container">
             <img src="{{ url_for('static', filename='uploads/' + image_filename) }}" 
@@ -57,7 +54,6 @@
         </div>
         {% endif %}
 
-        <!-- 识别结果 -->
         <div class="result-section">
             <div class="result-item">
                 <label>车牌号码:</label>
@@ -77,11 +73,10 @@
             {% endif %}
         </div>
 
-        <!-- 入场记录 -->
         <div class="entry-record">
             <div class="record-header">
                 <span class="money-icon">💰</span>
-                <h3>入场记录</h3>
+                <h3>{{ '入场记录' if action_type == 'entry' else '出场账单' }}</h3>
             </div>
             
             {% if action_type == 'entry' %}
@@ -93,7 +88,7 @@
                 <span class="fee-free">{{ fee_display }}</span>
             </div>
             <div class="record-item">
-                <strong>停车时长:</strong> {{ duration_minutes }}分钟, 未超过免费时长15分钟
+                <strong>停车时长:</strong> 0分钟 (刚入场)
             </div>
             <div class="record-item">
                 <strong>当前状态:</strong> 
@@ -111,29 +106,80 @@
             </div>
             <div class="record-item">
                 <strong>当前费用:</strong> 
-                <span class="fee-amount">{{ fee_display }}</span>
+                <span class="fee-amount" style="color:red; font-size:1.2em;">{{ fee_display }}</span>
             </div>
             <div class="record-item">
-                <strong>当前状态:</strong> 
-                <span class="status-allowed">{{ status }}</span>
+                <strong>账单详情:</strong> 
+                <span class="status-allowed" style="font-size:0.8em; color:#666;">{{ status }}</span>
             </div>
             {% endif %}
         </div>
 
-        <!-- 返回按钮 -->
-        <a href="/">
-            <button class="btn-return">返回首页</button>
+        <a href="/" style="text-decoration:none;">
+            <button class="btn-return" style="width:100%; margin-top:15px; padding:12px; background:#f0f0f0; border:none; border-radius:8px; cursor:pointer;">返回首页</button>
         </a>
         {% endif %}
     </div>
 
-    <!-- 底部导航栏 -->
     <div class="nav-bar">
-        <div class="nav-item">←</div>
-        <div class="nav-item">🔍</div>
-        <div class="nav-item">☰</div>
+        <div class="nav-item" onclick="history.back()">←</div>
+        <div class="nav-item" onclick="window.location.href='/search'">🔍</div>
+        <div class="nav-item" onclick="alert('菜单功能开发中...')">☰</div>
         <div class="nav-item">13</div>
-        <div class="nav-item">🏠</div>
+        <div class="nav-item" onclick="window.location.href='/'">🏠</div>
     </div>
+
+    <style>
+        .nav-item { cursor: pointer; transition: background 0.2s; }
+        .nav-item:active { background-color: #ddd; }
+    </style>
+
+    <script>
+        function initStatusBar() {
+            // 1. 实时系统时间
+            function updateTime() {
+                const now = new Date();
+                const hours = String(now.getHours()).padStart(2, '0');
+                const minutes = String(now.getMinutes()).padStart(2, '0');
+                const timeElement = document.getElementById('status-time');
+                if(timeElement) timeElement.textContent = `${hours}:${minutes}`;
+            }
+            setInterval(updateTime, 1000);
+            updateTime();
+
+            // 2. 模拟网速
+            function simulateNetworkSpeed() {
+                const speedElement = document.getElementById('status-speed');
+                if(speedElement) {
+                    const speed = (Math.random() * 5).toFixed(1); 
+                    speedElement.textContent = `${speed} M/s`;
+                }
+            }
+            setInterval(simulateNetworkSpeed, 2000);
+
+            // 3. 真实电量
+            if ('getBattery' in navigator) {
+                navigator.getBattery().then(function(battery) {
+                    function updateBattery() {
+                        const level = Math.round(battery.level * 100);
+                        const levelEl = document.getElementById('status-battery-level');
+                        const iconEl = document.getElementById('status-battery-icon');
+                        if(levelEl) levelEl.textContent = `${level}%`;
+                        if(battery.charging) {
+                            if(iconEl) iconEl.textContent = '⚡';
+                        } else if (level < 20) {
+                            if(iconEl) iconEl.textContent = '🪫';
+                        } else {
+                            if(iconEl) iconEl.textContent = '🔋';
+                        }
+                    }
+                    updateBattery();
+                    battery.addEventListener('levelchange', updateBattery);
+                    battery.addEventListener('chargingchange', updateBattery);
+                });
+            }
+        }
+        document.addEventListener('DOMContentLoaded', initStatusBar);
+    </script>
 </body>
 </html>
