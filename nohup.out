@@ -15,7 +15,7 @@ nohup: ignoring input
 [4/4] 正在启动后端服务...
 --------------------------------------------------------
 服务正在启动...
-启动成功后，请访问: http://175.178.165.140:5000
+启动成功后，请访问: https://175.178.165.140:5000
 --------------------------------------------------------
 
 🚀 正在初始化系统服务...
@@ -24,15 +24,12 @@ nohup: ignoring input
 ✅ 系统初始化完成
 ------------------------------------------------
 🟢 系统启动中...
-👉 请访问: http://175.178.165.140:5000
+👉 请访问: https://175.178.165.140:5000
 ------------------------------------------------
  * Serving Flask app 'app'
  * Debug mode: off
 [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
  * Running on all addresses (0.0.0.0)
- * Running on http://127.0.0.1:5000
- * Running on http://10.1.0.12:5000
+ * Running on https://127.0.0.1:5000
+ * Running on https://10.1.0.12:5000
 [33mPress CTRL+C to quit[0m
-39.144.194.83 - - [10/Jan/2026 14:23:14] "GET / HTTP/1.1" 200 -
-39.144.194.83 - - [10/Jan/2026 14:23:14] "GET / HTTP/1.1" 200 -
-39.144.194.83 - - [10/Jan/2026 14:23:14] "[36mGET /static/css/style.css HTTP/1.1[0m" 304 -

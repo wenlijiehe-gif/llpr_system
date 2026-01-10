@@ -212,7 +212,102 @@ class DataLayer:
         except Exception as e:
             print(f"获取活动记录失败: {e}")
             return None
-    
+
+    def get_latest_record(self, plate_number: str) -> Optional[Dict]:
+        """
+        获取车辆的最新停车记录（无论是否已出场）
+
+        Args:
+            plate_number: 车牌号
+
+        Returns:
+            最新的停车记录字典或None
+        """
+        try:
+            conn = self._get_connection()
+            cursor = conn.cursor()
+            cursor.execute('''
+                SELECT id, plate_number, entry_time, exit_time, entry_image_path,
+                       exit_image_path, entry_plate_image_path, exit_plate_image_path,
+                       duration_minutes, fee, recognition_confidence, status
+                FROM parking_records
+                WHERE plate_number = ?
+                ORDER BY entry_time DESC
+                LIMIT 1
+            ''', (plate_number,))
+            row = cursor.fetchone()
+            conn.close()
+
+            if row:
+                return {
+                    'id': row[0],
+                    'plate_number': row[1],
+                    'entry_time': row[2],
+                    'exit_time': row[3],
+                    'entry_image_path': row[4],
+                    'exit_image_path': row[5],
+                    'entry_plate_image_path': row[6],
+                    'exit_plate_image_path': row[7],
+                    'duration_minutes': row[8],
+                    'fee': row[9],
+                    'recognition_confidence': row[10],
+                    'status': row[11]
+                }
+            return None
+        except Exception as e:
+            print(f"获取最新停车记录失败: {e}")
+            return None
+
+    def get_vehicle_status(self, plate_number: str) -> Dict:
+        """
+        获取车辆的当前状态
+
+        Args:
+            plate_number: 车牌号
+
+        Returns:
+            状态信息字典
+            {
+                'is_in_field': bool,  # 是否在场内
+                'latest_record': dict or None,  # 最新记录
+                'status': 'not_found' | 'parked' | 'exited'  # 状态
+            }
+        """
+        try:
+            latest_record = self.get_latest_record(plate_number)
+
+            if not latest_record:
+                return {
+                    'is_in_field': False,
+                    'latest_record': None,
+                    'status': 'not_found',
+                    'message': '该车牌从未入场'
+                }
+
+            if latest_record['status'] == 'parking':
+                return {
+                    'is_in_field': True,
+                    'latest_record': latest_record,
+                    'status': 'parked',
+                    'message': f'车辆已在场内，入场时间：{latest_record["entry_time"]}'
+                }
+            else:
+                return {
+                    'is_in_field': False,
+                    'latest_record': latest_record,
+                    'status': 'exited',
+                    'message': f'车辆已出场，出场时间：{latest_record["exit_time"]}'
+                }
+
+        except Exception as e:
+            print(f"获取车辆状态失败: {e}")
+            return {
+                'is_in_field': False,
+                'latest_record': None,
+                'status': 'error',
+                'message': f'查询状态失败: {str(e)}'
+            }
+
     def update_exit_record(self, record_id: int, exit_time: str,
                           exit_image_path: str, exit_plate_image_path: str = None,
                           duration_minutes: int = 0, fee: float = 0.0) -> bool:

@@ -136,6 +136,7 @@ def camera_test():
     """摄像头测试页面"""
     return send_from_directory('.', 'camera_test.html')
 
+
 # ==========================================
 # 3. 小程序专用 API (核心逻辑)
 # ==========================================
@@ -310,10 +311,133 @@ def register_member():
         return jsonify({'success': False, 'msg': str(e)})
 
 
+@app.route('/api/manual_plate_entry', methods=['POST'])
+def manual_plate_entry():
+    """手动录入车牌号接口 - 智能判断入场/出场"""
+    try:
+        data = request.json
+        plate_number = data.get('plate_number', '').strip().upper()
+        manual_input = data.get('manual_input', False)
+        original_plate = data.get('original_plate', '')
+        from_error_page = data.get('from_error_page', False)
+
+        if not plate_number:
+            return jsonify({'success': False, 'message': '车牌号不能为空'})
+
+        # 验证车牌号格式
+        import re
+        if not re.match(r'^[\u4e00-\u9fa5][A-Z][A-Z0-9]{4,5}[A-Z0-9]?$', plate_number):
+            return jsonify({'success': False, 'message': '车牌号格式不正确'})
+
+        print(f"🔧 手动录入车牌号: {plate_number} (原识别: {original_plate})")
+
+        from modules import DataLayer
+        dl = DataLayer()
+
+        # 🚀 核心改进：根据车牌实际状态智能判断操作
+        vehicle_status = dl.get_vehicle_status(plate_number)
+        print(f"📊 车辆状态查询结果: {vehicle_status['status']} - {vehicle_status['message']}")
+
+        # 注册车辆（如果不存在）
+        existing_vehicle = dl.get_vehicle(plate_number)
+        if not existing_vehicle:
+            dl.register_vehicle(plate_number)
+            print(f"🆕 注册新车辆: {plate_number}")
+
+        from datetime import datetime
+        current_time = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+
+        # 根据车辆状态决定操作
+        if vehicle_status['status'] == 'not_found' or vehicle_status['status'] == 'exited':
+            # 🚗 车辆不在场内，执行入场操作
+            print(f"🚗 车辆 {plate_number} 不在场内，执行入场操作")
+
+            record_id = dl.create_entry_record(
+                plate_number=plate_number,
+                entry_time=current_time,
+                entry_image_path='',  # 手动录入没有图片
+                entry_plate_image_path='',
+                recognition_confidence=1.0  # 手动录入置信度为100%
+            )
+
+            if record_id:
+                message = f'✅ 车牌号 {plate_number} 入场成功'
+                if vehicle_status['status'] == 'exited':
+                    message += f'\n📅 上次出场时间：{vehicle_status["latest_record"]["exit_time"]}'
+
+                print(f"✅ 手动录入入场成功: {plate_number}")
+                return jsonify({
+                    'success': True,
+                    'message': message,
+                    'record_id': record_id,
+                    'action': 'entry',
+                    'vehicle_status': vehicle_status['status'],
+                    'previous_exit': vehicle_status['latest_record']['exit_time'] if vehicle_status['latest_record'] else None
+                })
+            else:
+                return jsonify({'success': False, 'message': '创建入场记录失败'})
+
+        elif vehicle_status['status'] == 'parked':
+            # 🚪 车辆在场内，执行出场操作
+            print(f"🚪 车辆 {plate_number} 在场内，执行出场操作")
+
+            active_record = vehicle_status['latest_record']
+
+            # 计算费用
+            from modules import BillingService
+            billing_service = BillingService()
+
+            fee_info = billing_service.get_fee_info(
+                active_record['entry_time'],
+                current_time,
+                plate_number=plate_number
+            )
+
+            # 更新出场记录
+            success = dl.update_exit_record(
+                record_id=active_record['id'],
+                exit_time=current_time,
+                exit_image_path='',
+                exit_plate_image_path='',
+                duration_minutes=fee_info['duration_minutes'],
+                fee=fee_info['fee']
+            )
+
+            if success:
+                message = f'✅ 车牌号 {plate_number} 出场成功\n'
+                message += f'⏰ 停车时长：{fee_info["duration_minutes"]}分钟\n'
+                message += f'💰 停车费用：{fee_info["fee_display"]}'
+
+                print(f"✅ 手动录入出场成功: {plate_number}")
+                return jsonify({
+                    'success': True,
+                    'message': message,
+                    'fee': fee_info['fee'],
+                    'fee_display': fee_info['fee_display'],
+                    'duration': fee_info['duration_minutes'],
+                    'action': 'exit',
+                    'vehicle_status': vehicle_status['status'],
+                    'entry_time': active_record['entry_time']
+                })
+            else:
+                return jsonify({'success': False, 'message': '更新出场记录失败'})
+
+        else:
+            # 错误状态
+            return jsonify({
+                'success': False,
+                'message': f'查询车辆状态失败: {vehicle_status["message"]}'
+            })
+
+    except Exception as e:
+        print(f"手动录入车牌号失败: {e}")
+        return jsonify({'success': False, 'message': f'操作失败: {str(e)}'})
+
+
 if __name__ == '__main__':
     print("------------------------------------------------")
     print("🟢 系统启动中...")
-    print("👉 请访问: http://175.178.165.140:5000")
+    print("👉 请访问: https://175.178.165.140:5000")
     print("------------------------------------------------")
     # host='0.0.0.0' 允许局域网访问
-    app.run(host='0.0.0.0', port=5000, debug=False)
+    app.run(host='0.0.0.0', port=5000, debug=False,ssl_context='adhoc')

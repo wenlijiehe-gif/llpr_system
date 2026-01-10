@@ -14,8 +14,16 @@
         }
         /* 弹窗卡片 */
         .modal-card {
-            background: white; padding: 25px; border-radius: 16px; width: 85%; max-width: 350px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.3); animation: slideUp 0.3s ease;
+            background: white; 
+            padding: 20px; /* 🟢 稍微减小内边距 */
+            border-radius: 16px; 
+            width: 90%;    /* 🟢 稍微增加宽度占比 */
+            max-width: 350px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3); 
+            animation: slideUp 0.3s ease;
+            /* 🟢 CSS 层面也加上防溢出保护 */
+            max-height: 90vh;
+            overflow-y: auto;
         }
         @keyframes slideUp { from {transform: translateY(20px); opacity: 0;} to {transform: translateY(0); opacity: 1;} }
         
@@ -158,7 +166,7 @@
                         💡 您的浏览器不支持摄像头功能，请上传车牌照片
                     </div>
                 </div>
-                
+
                 <div id="cameraArea" class="camera-area" style="display: none;">
                     <video id="video" autoplay playsinline></video>
                     <canvas id="canvas" style="display: none;"></canvas>
@@ -235,7 +243,7 @@
 
     <!-- 摄像头权限询问弹窗 -->
     <div id="cameraPermissionModal" class="modal-overlay">
-        <div class="modal-card" style="max-width: 450px; position: relative;">
+        <div class="modal-card" style="max-width: 450px; position: relative; max-height: 85vh; overflow-y: auto; -webkit-overflow-scrolling: touch;">
             <!-- 关闭按钮 -->
             <button onclick="denyCameraPermission()" style="
                 position: absolute; top: 10px; right: 15px;
@@ -374,6 +382,7 @@
         // ==========================================
         // 📷 摄像头权限管理
         // ==========================================
+
 
         // 请求摄像头权限（显示弹窗）
         async function requestCameraPermission() {

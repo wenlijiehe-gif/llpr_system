@@ -35,11 +35,40 @@
     <div class="main-container">
         {% if error %}
         <div class="error-message">
-            <h3>❌ 错误</h3>
+            <h3>❌ 识别失败</h3>
             <p>{{ error }}</p>
-            <a href="/">
-                <button class="btn-return">返回首页</button>
-            </a>
+
+            <!-- 手动输入车牌号区域（在错误页面显示） -->
+            <div class="manual-input-in-error" style="margin-top: 25px; padding: 20px; background: #f8f9fa; border-radius: 10px; border: 2px solid #ffc107;">
+                <h4 style="margin: 0 0 15px 0; color: #856404; display: flex; align-items: center; gap: 8px;">
+                    <span>✏️</span> 手动输入车牌号
+                </h4>
+                <p style="color: #856404; font-size: 0.9rem; margin-bottom: 15px; line-height: 1.4;">
+                    🤖 <strong>智能处理：</strong>系统会自动检测车牌状态：<br>
+                    • 如果车辆不在场内 → <strong style="color: #28a745;">创建入场记录</strong><br>
+                    • 如果车辆已在场内 → <strong style="color: #007bff;">创建出场记录并计算费用</strong>
+                </p>
+
+                <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                    <input type="text" id="errorManualPlateInput" placeholder="例如：湘A88888"
+                           style="flex: 1; min-width: 200px; padding: 10px; border: 2px solid #ced4da; border-radius: 6px; font-size: 1rem; background: white;"
+                           maxlength="10">
+                    <button onclick="submitManualPlateFromError()" class="btn-submit-error-manual"
+                            style="padding: 10px 20px; background: #28a745; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 1rem; font-weight: bold;">
+                        确认录入
+                    </button>
+                </div>
+
+                <div style="margin-top: 12px; font-size: 0.85rem; color: #6c757d; line-height: 1.4;">
+                    💡 <strong>提示：</strong>输入正确的车牌号后，系统将根据车辆实际状态自动执行相应的入场或出场操作
+                </div>
+            </div>
+
+            <div style="margin-top: 20px; text-align: center;">
+                <a href="/" style="text-decoration: none;">
+                    <button class="btn-return" style="background: #6c757d;">返回首页重新尝试</button>
+                </a>
+            </div>
         </div>
         {% else %}
         <div class="recognition-status">
@@ -57,11 +86,25 @@
         <div class="result-section">
             <div class="result-item">
                 <label>车牌号码:</label>
-                <div class="plate-number-box">{{ plate_number }}</div>
+                <div class="plate-number-box" id="plateDisplay">{{ plate_number }}</div>
+                <button onclick="showManualInput()" class="btn-edit-plate" style="margin-left: 10px; padding: 5px 10px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 0.8rem;">修改</button>
             </div>
-            
+
+            <!-- 手动输入车牌号区域 -->
+            <div id="manualInputSection" style="display: none; margin-top: 15px; padding: 15px; background: #f8f9fa; border-radius: 8px; border: 1px solid #dee2e6;">
+                <h4 style="margin: 0 0 10px 0; color: #495057;">手动输入车牌号</h4>
+                <div style="display: flex; gap: 10px; align-items: center;">
+                    <input type="text" id="manualPlateInput" placeholder="例如：湘A88888" style="flex: 1; padding: 8px; border: 1px solid #ced4da; border-radius: 4px; font-size: 1rem;" maxlength="10">
+                    <button onclick="submitManualPlate()" class="btn-submit-manual" style="padding: 8px 16px; background: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer;">确认录入</button>
+                    <button onclick="cancelManualInput()" style="padding: 8px 16px; background: #6c757d; color: white; border: none; border-radius: 4px; cursor: pointer;">取消</button>
+                </div>
+                <div style="margin-top: 8px; font-size: 0.8rem; color: #6c757d;">
+                    提示：输入正确的车牌号将覆盖识别结果并录入数据库
+                </div>
+            </div>
+
             <div class="result-item">
-                <label>置信度: {{ confidence }}</label>
+                <label>置信度: <span id="confidenceDisplay">{{ confidence }}</span></label>
             </div>
             
             {% if plate_image_filename %}
@@ -124,8 +167,6 @@
     <div class="nav-bar">
         <div class="nav-item" onclick="history.back()">←</div>
         <div class="nav-item" onclick="window.location.href='/search'">🔍</div>
-        <div class="nav-item" onclick="alert('菜单功能开发中...')">☰</div>
-        <div class="nav-item">13</div>
         <div class="nav-item" onclick="window.location.href='/'">🏠</div>
     </div>
 
@@ -135,6 +176,297 @@
     </style>
 
     <script>
+        // ==========================================
+        // 手动输入车牌号功能
+        // ==========================================
+
+        // 显示手动输入区域
+        function showManualInput() {
+            const manualSection = document.getElementById('manualInputSection');
+            const inputField = document.getElementById('manualPlateInput');
+
+            manualSection.style.display = 'block';
+            inputField.focus();
+
+            // 将当前识别的车牌号填入输入框
+            const currentPlate = document.getElementById('plateDisplay').textContent.trim();
+            if (currentPlate && currentPlate !== '未识别') {
+                inputField.value = currentPlate;
+            }
+        }
+
+        // 隐藏手动输入区域
+        function cancelManualInput() {
+            const manualSection = document.getElementById('manualInputSection');
+            const inputField = document.getElementById('manualPlateInput');
+
+            manualSection.style.display = 'none';
+            inputField.value = '';
+        }
+
+        // 验证车牌号格式
+        function validatePlateNumber(plateNumber) {
+            if (!plateNumber || plateNumber.trim() === '') {
+                return { valid: false, message: '车牌号不能为空' };
+            }
+
+            plateNumber = plateNumber.trim().toUpperCase();
+
+            // 中国车牌号正则表达式
+            // 支持：普通车牌(湘A88888)、新能源车牌(湘A88888D)、武警车牌(WA88888)等
+            const plateRegex = /^[京津沪渝冀豫云辽黑湘皖鲁新苏浙赣鄂桂甘晋蒙陕吉闽贵粤青藏川宁琼使领][A-HJ-NP-Z][A-HJ-NP-Z0-9]{4,5}[A-HJ-NP-Z0-9挂学警港澳使领]?$/;
+
+            if (!plateRegex.test(plateNumber)) {
+                return { valid: false, message: '车牌号格式不正确，请输入正确的车牌号' };
+            }
+
+            return { valid: true, plateNumber: plateNumber };
+        }
+
+        // 提交手动输入的车牌号
+        async function submitManualPlate() {
+            const inputField = document.getElementById('manualPlateInput');
+            const submitButton = document.querySelector('.btn-submit-manual');
+            const originalText = submitButton.textContent;
+
+            const plateNumber = inputField.value.trim();
+
+            // 验证车牌号
+            const validation = validatePlateNumber(plateNumber);
+            if (!validation.valid) {
+                alert(validation.message);
+                inputField.focus();
+                return;
+            }
+
+            // 显示加载状态
+            submitButton.textContent = '录入中...';
+            submitButton.disabled = true;
+
+            try {
+                // 获取当前页面的参数（保留action_type以防需要，但后端会智能判断）
+                const urlParams = new URLSearchParams(window.location.search);
+                const actionType = urlParams.get('action_type') || 'entry';
+
+                // 准备提交数据（后端会根据车牌状态智能判断操作类型）
+                const submitData = {
+                    plate_number: validation.plateNumber,
+                    action_type: actionType,  // 保留兼容性
+                    manual_input: true,
+                    original_plate: document.getElementById('plateDisplay').textContent.trim()
+                };
+
+                console.log('提交手动车牌号:', submitData);
+
+                // 发送到后端API
+                const response = await fetch('/api/manual_plate_entry', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(submitData)
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    // 更新显示的车牌号
+                    document.getElementById('plateDisplay').textContent = validation.plateNumber;
+                    document.getElementById('confidenceDisplay').textContent = '手动录入';
+
+                    // 隐藏输入区域
+                    cancelManualInput();
+
+                    // 显示详细的成功提示
+                    let successMessage = '✅ 操作成功！\n';
+
+                    if (result.action === 'entry') {
+                        successMessage += result.message;
+                        if (result.vehicle_status === 'exited') {
+                            successMessage += '\n\n📅 上次出场时间：' + result.previous_exit;
+                        }
+                    } else if (result.action === 'exit') {
+                        successMessage += result.message;
+                        successMessage += '\n\n⏰ 入场时间：' + result.entry_time;
+                    }
+
+                    showSuccessMessage(successMessage);
+
+                    // 如果有新的结果页面，跳转过去
+                    if (result.redirect_url) {
+                        setTimeout(() => {
+                            window.location.href = result.redirect_url;
+                        }, 3000);
+                    } else {
+                        // 否则刷新当前页面显示最新状态
+                        setTimeout(() => {
+                            window.location.reload();
+                        }, 3000);
+                    }
+
+                } else {
+                    throw new Error(result.message || '录入失败');
+                }
+
+            } catch (error) {
+                console.error('手动录入失败:', error);
+                alert('录入失败：' + error.message);
+            } finally {
+                // 恢复按钮状态
+                submitButton.textContent = originalText;
+                submitButton.disabled = false;
+            }
+        }
+
+        // 显示成功消息
+        function showSuccessMessage(message) {
+            // 创建成功提示元素
+            const successDiv = document.createElement('div');
+            successDiv.id = 'successMessage';
+            successDiv.style.cssText = `
+                position: fixed;
+                top: 20px;
+                left: 50%;
+                transform: translateX(-50%);
+                background: #d4edda;
+                color: #155724;
+                padding: 12px 20px;
+                border-radius: 8px;
+                border: 1px solid #c3e6cb;
+                box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+                z-index: 10000;
+                font-weight: bold;
+                text-align: center;
+            `;
+            successDiv.textContent = message;
+
+            document.body.appendChild(successDiv);
+
+            // 3秒后自动消失
+            setTimeout(() => {
+                if (successDiv.parentElement) {
+                    successDiv.remove();
+                }
+            }, 3000);
+        }
+
+        // 从错误页面提交手动输入的车牌号
+        async function submitManualPlateFromError() {
+            const inputField = document.getElementById('errorManualPlateInput');
+            const submitButton = document.querySelector('.btn-submit-error-manual');
+            const originalText = submitButton.textContent;
+
+            const plateNumber = inputField.value.trim();
+
+            // 验证车牌号
+            const validation = validatePlateNumber(plateNumber);
+            if (!validation.valid) {
+                alert(validation.message);
+                inputField.focus();
+                return;
+            }
+
+            // 显示加载状态
+            submitButton.textContent = '录入中...';
+            submitButton.disabled = true;
+
+            try {
+                // 获取当前页面的参数（从URL或隐藏字段获取）
+                const urlParams = new URLSearchParams(window.location.search);
+                const actionType = urlParams.get('action_type') || 'entry';
+
+                // 准备提交数据（移除action_type，让后端智能判断）
+                const submitData = {
+                    plate_number: validation.plateNumber,
+                    manual_input: true,
+                    from_error_page: true,  // 标记是从错误页面提交的
+                    error_reason: document.querySelector('.error-message p')?.textContent || '识别失败'
+                };
+
+                console.log('从错误页面提交手动车牌号:', submitData);
+
+                // 发送到后端API
+                const response = await fetch('/api/manual_plate_entry', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(submitData)
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    // 根据实际执行的操作显示不同的成功提示
+                    let successMessage = '✅ 操作成功！\n';
+
+                    if (result.action === 'entry') {
+                        successMessage += result.message;
+                        if (result.vehicle_status === 'exited') {
+                            successMessage += '\n\n📅 上次出场时间：' + result.previous_exit;
+                        }
+                    } else if (result.action === 'exit') {
+                        successMessage += result.message;
+                        successMessage += '\n\n⏰ 入场时间：' + result.entry_time;
+                    }
+
+                    // 显示成功提示
+                    showSuccessMessage(successMessage);
+
+                    // 跳转到首页（而不是结果页面，因为现在是智能操作）
+                    setTimeout(() => {
+                        window.location.href = '/';
+                    }, 3000);
+
+                } else {
+                    throw new Error(result.message || '录入失败');
+                }
+
+            } catch (error) {
+                console.error('手动录入失败:', error);
+                alert('录入失败：' + error.message);
+            } finally {
+                // 恢复按钮状态
+                submitButton.textContent = originalText;
+                submitButton.disabled = false;
+            }
+        }
+
+        // 回车键提交和页面初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            // 为正常页面的手动输入框添加回车支持
+            const normalInputField = document.getElementById('manualPlateInput');
+            if (normalInputField) {
+                normalInputField.addEventListener('keypress', function(e) {
+                    if (e.key === 'Enter') {
+                        submitManualPlate();
+                    }
+                });
+            }
+
+            // 为错误页面的手动输入框添加回车支持
+            const errorInputField = document.getElementById('errorManualPlateInput');
+            if (errorInputField) {
+                errorInputField.addEventListener('keypress', function(e) {
+                    if (e.key === 'Enter') {
+                        submitManualPlateFromError();
+                    }
+                });
+
+                // 如果是错误页面，自动聚焦到输入框
+                if (document.querySelector('.error-message')) {
+                    setTimeout(() => {
+                        errorInputField.focus();
+                        // 可以添加一个小的视觉提示
+                        errorInputField.style.boxShadow = '0 0 0 3px rgba(40, 167, 69, 0.25)';
+                        setTimeout(() => {
+                            errorInputField.style.boxShadow = '';
+                        }, 1000);
+                    }, 500);
+                }
+            }
+        });
+
         function initStatusBar() {
             // 1. 实时系统时间
             function updateTime() {
@@ -151,7 +483,7 @@
             function simulateNetworkSpeed() {
                 const speedElement = document.getElementById('status-speed');
                 if(speedElement) {
-                    const speed = (Math.random() * 5).toFixed(1); 
+                    const speed = (Math.random() * 5).toFixed(1);
                     speedElement.textContent = `${speed} M/s`;
                 }
             }
