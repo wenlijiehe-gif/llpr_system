@@ -1,5 +1,5 @@
 import os
-from flask import Flask, render_template, request, redirect, url_for, jsonify
+from flask import Flask, render_template, request, redirect, url_for, jsonify, send_from_directory
 import warnings
 import uuid
 import random
@@ -130,6 +130,11 @@ def get_records():
     limit = request.args.get('limit', 100, type=int)
     records = data_layer.get_all_records(limit=limit)
     return jsonify({'success': True, 'records': records})
+
+@app.route('/camera-test')
+def camera_test():
+    """摄像头测试页面"""
+    return send_from_directory('.', 'camera_test.html')
 
 # ==========================================
 # 3. 小程序专用 API (核心逻辑)

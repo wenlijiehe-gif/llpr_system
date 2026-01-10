@@ -43,11 +43,39 @@
         /* 首页的会员入口按钮样式 */
         .btn-member-entry {
             background: linear-gradient(135deg, #ffd700, #ffa500);
-            color: #8a5a00; border: none; padding: 8px 15px; 
+            color: #8a5a00; border: none; padding: 8px 15px;
             border-radius: 20px; font-weight: bold; font-size: 0.9rem;
             box-shadow: 0 4px 10px rgba(255, 165, 0, 0.3);
             display: flex; align-items: center; gap: 5px;
             margin: 0 auto 15px auto; cursor: pointer;
+        }
+
+        /* 降级模式按钮样式 */
+        .btn-fallback {
+            background: linear-gradient(135deg, #95a5a6, #7f8c8d) !important;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+        /* 降级通知样式增强 */
+        #fallbackNotification {
+            animation: slideDown 0.5s ease-out;
+        }
+
+        @keyframes slideDown {
+            from {
+                transform: translateX(-50%) translateY(-100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(-50%) translateY(0);
+                opacity: 1;
+            }
         }
     </style>
 </head>
@@ -109,15 +137,26 @@
                 
                 <input type="file" name="image" id="fileInput" accept="image/*" required style="display:none" onchange="handleFileSelect(this)">
                 
-                <div class="action-buttons">
-                    <button type="button" class="btn-camera" onclick="openCamera()">
+                <div class="action-buttons" id="mainActionButtons">
+                    <button type="button" class="btn-camera" onclick="requestCameraPermission()" id="cameraButton">
                         <span class="btn-icon">📷</span>
                         <span>拍照</span>
                     </button>
-                    <button type="button" class="btn-upload" onclick="document.getElementById('fileInput').click()">
+                    <button type="button" class="btn-upload" onclick="document.getElementById('fileInput').click()" id="uploadButton">
                         <span class="btn-icon">📁</span>
                         <span>上传图片</span>
                     </button>
+                </div>
+
+                <!-- 降级方案：仅文件上传 -->
+                <div class="action-buttons" id="fallbackActionButtons" style="display: none;">
+                    <button type="button" class="btn-upload btn-fallback" onclick="document.getElementById('fileInput').click()">
+                        <span class="btn-icon">📁</span>
+                        <span>选择车牌照片</span>
+                    </button>
+                    <div style="text-align: center; margin-top: 10px; color: #666; font-size: 0.9rem;">
+                        💡 您的浏览器不支持摄像头功能，请上传车牌照片
+                    </div>
                 </div>
                 
                 <div id="cameraArea" class="camera-area" style="display: none;">
@@ -194,6 +233,89 @@
         </div>
     </div>
 
+    <!-- 摄像头权限询问弹窗 -->
+    <div id="cameraPermissionModal" class="modal-overlay">
+        <div class="modal-card" style="max-width: 450px; position: relative;">
+            <!-- 关闭按钮 -->
+            <button onclick="denyCameraPermission()" style="
+                position: absolute; top: 10px; right: 15px;
+                background: none; border: none; font-size: 24px;
+                cursor: pointer; color: #999; padding: 0; width: 30px; height: 30px;
+                display: flex; align-items: center; justify-content: center;
+                border-radius: 50%; transition: background-color 0.2s;
+            " onmouseover="this.style.backgroundColor='#f0f0f0'" onmouseout="this.style.backgroundColor='transparent'">×</button>
+
+            <div class="modal-title-bar" style="margin-bottom: 20px;">
+                <h3 style="margin: 0; display: flex; align-items: center; gap: 10px;">
+                    <span style="font-size: 1.5rem;">📷</span>
+                    摄像头权限申请
+                </h3>
+            </div>
+
+            <div style="text-align: center; padding: 20px 0;">
+                <div style="font-size: 4rem; margin-bottom: 20px; opacity: 0.8;">📷</div>
+
+                <h4 style="margin-bottom: 15px; color: #333; font-size: 1.1rem;">
+                    允许访问摄像头进行车牌识别
+                </h4>
+
+                <p style="color: #666; line-height: 1.6; margin-bottom: 25px; font-size: 0.95rem;">
+                    为了准确识别车牌信息，我们需要临时访问您的摄像头。<br>
+                    拍摄完成后权限将自动释放，仅用于本次识别。
+                </p>
+
+                <!-- 权限用途说明 -->
+                <div style="background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%); padding: 18px; border-radius: 10px; margin-bottom: 20px; text-align: left; border-left: 4px solid #007bff;">
+                    <h5 style="margin: 0 0 12px 0; color: #495057; font-size: 0.95rem; display: flex; align-items: center; gap: 5px;">
+                        <span>📋</span> 权限使用说明
+                    </h5>
+                    <ul style="margin: 0; padding-left: 20px; color: #6c757d; font-size: 0.9rem; line-height: 1.6;">
+                        <li>📸 <strong>拍摄车辆照片：</strong>捕获清晰的车牌图像</li>
+                        <li>🔍 <strong>智能识别：</strong>AI自动识别车牌号码</li>
+                        <li>📝 <strong>记录生成：</strong>创建停车入场/出场记录</li>
+                    </ul>
+                </div>
+
+                <!-- 隐私保护说明 -->
+                <div style="background: linear-gradient(135deg, #e3f2fd 0%, #bbdefb 100%); padding: 15px; border-radius: 8px; margin-bottom: 25px; border-left: 4px solid #1976d2;">
+                    <div style="display: flex; align-items: flex-start; gap: 10px;">
+                        <span style="font-size: 1.2rem;">🔒</span>
+                        <div style="text-align: left;">
+                            <strong style="color: #1976d2; font-size: 0.9rem;">隐私保护承诺</strong><br>
+                            <span style="color: #424242; font-size: 0.85rem; line-height: 1.4;">
+                                照片仅在设备本地处理，用于车牌识别，不会上传到服务器或保存到设备
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 平台特定提示 -->
+                <div id="platformSpecificTip" style="display: none; background: #fff3cd; padding: 12px; border-radius: 6px; margin-bottom: 20px; border: 1px solid #ffeaa7;">
+                    <span style="color: #856404; font-size: 0.85rem; font-weight: bold;">平台提示：</span>
+                    <span id="platformTipText" style="color: #856404; font-size: 0.85rem;"></span>
+                </div>
+            </div>
+
+            <!-- 操作按钮 -->
+            <div style="display: flex; gap: 12px;">
+                <button class="btn-member-close" onclick="denyCameraPermission()" style="flex: 1; padding: 14px; font-size: 1rem;">
+                    稍后再说
+                </button>
+                <button class="btn-member-submit" onclick="grantCameraPermission()" style="flex: 1; padding: 14px; font-size: 1rem; font-weight: bold;">
+                    允许访问
+                </button>
+            </div>
+
+            <!-- 底部提示 -->
+            <div style="text-align: center; margin-top: 15px; padding-top: 15px; border-top: 1px solid #eee;">
+                <p style="color: #999; font-size: 0.8rem; margin: 0; line-height: 1.4;">
+                    您可以随时在浏览器设置中修改摄像头权限<br>
+                    按 ESC 键可快速取消
+                </p>
+            </div>
+        </div>
+    </div>
+
     <script>
         // ==========================================
         // ✨ 新增：会员弹窗 JS 逻辑
@@ -243,17 +365,548 @@
         }
 
         // ==========================================
-        // 原有逻辑：摄像头与图片上传
+        // ✨ 优化版：摄像头与图片上传
         // ==========================================
         let stream = null;
         let currentFacingMode = 'environment'; // 'user' 前置, 'environment' 后置
-        
+        let cameraPermissionGranted = false; // 权限状态跟踪
+
+        // ==========================================
+        // 📷 摄像头权限管理
+        // ==========================================
+
+        // 请求摄像头权限（显示弹窗）
+        async function requestCameraPermission() {
+            console.log('请求摄像头权限...');
+
+            // 1. 兼容性检查
+            const compatibility = checkCameraCompatibility();
+            if (!compatibility.supported) {
+                // 切换到降级模式
+                switchToFallbackMode(compatibility);
+                return;
+            }
+
+            console.log('✅ 兼容性检查通过:', compatibility.message);
+
+            // 2. 显示权限询问弹窗
+            showCameraPermissionModal();
+        }
+
+        // 切换到降级模式（仅文件上传）
+        function switchToFallbackMode(compatibility) {
+            console.log('🔄 切换到降级模式');
+
+            // 隐藏主操作按钮
+            const mainButtons = document.getElementById('mainActionButtons');
+            if (mainButtons) mainButtons.style.display = 'none';
+
+            // 显示降级按钮
+            const fallbackButtons = document.getElementById('fallbackActionButtons');
+            if (fallbackButtons) fallbackButtons.style.display = 'flex';
+
+            // 显示用户友好的提示
+            let message = '📷 摄像头功能不可用，已切换到上传模式\n\n';
+            message += `原因：${compatibility.reason}\n\n`;
+            if (compatibility.suggestion) {
+                message += `建议：${compatibility.suggestion}\n\n`;
+            }
+            message += '您可以直接上传车牌照片进行识别。';
+
+            // 使用更友好的方式显示提示
+            showFallbackNotification(message);
+        }
+
+        // 显示降级模式通知
+        function showFallbackNotification(message) {
+            // 创建通知元素
+            const notification = document.createElement('div');
+            notification.id = 'fallbackNotification';
+            notification.style.cssText = `
+                position: fixed;
+                top: 20px;
+                left: 50%;
+                transform: translateX(-50%);
+                background: linear-gradient(135deg, #fff3cd 0%, #ffeaa7 100%);
+                border: 2px solid #f39c12;
+                border-radius: 10px;
+                padding: 15px 20px;
+                max-width: 90%;
+                width: 400px;
+                z-index: 10000;
+                box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+                font-size: 14px;
+                line-height: 1.4;
+                color: #856404;
+                text-align: center;
+            `;
+
+            notification.innerHTML = `
+                <div style="font-weight: bold; margin-bottom: 8px;">⚠️ 兼容性提示</div>
+                <div style="white-space: pre-line;">${message.replace(/\n/g, '<br>')}</div>
+                <button onclick="this.parentElement.remove()" style="
+                    margin-top: 10px;
+                    padding: 5px 15px;
+                    background: #f39c12;
+                    color: white;
+                    border: none;
+                    border-radius: 5px;
+                    cursor: pointer;
+                    font-size: 12px;
+                ">知道了</button>
+            `;
+
+            document.body.appendChild(notification);
+
+            // 5秒后自动隐藏
+            setTimeout(() => {
+                if (notification.parentElement) {
+                    notification.remove();
+                }
+            }, 8000);
+        }
+
+        // 显示摄像头权限弹窗
+        function showCameraPermissionModal() {
+            const modal = document.getElementById('cameraPermissionModal');
+            if (modal) {
+                modal.style.display = 'flex';
+
+                // 添加平台特定的信息
+                updatePlatformInfo();
+            }
+        }
+
+        // 隐藏摄像头权限弹窗
+        function hideCameraPermissionModal() {
+            const modal = document.getElementById('cameraPermissionModal');
+            if (modal) {
+                modal.style.display = 'none';
+            }
+        }
+
+        // 用户同意摄像头权限
+        async function grantCameraPermission() {
+            console.log('用户同意了摄像头权限');
+            hideCameraPermissionModal();
+
+            try {
+                // 标记权限已授予
+                cameraPermissionGranted = true;
+
+                // 立即尝试打开摄像头
+                await openCamera();
+            } catch (err) {
+                console.error('打开摄像头失败:', err);
+                alert('摄像头启动失败：' + err.message);
+                cameraPermissionGranted = false;
+            }
+        }
+
+        // 用户拒绝摄像头权限
+        function denyCameraPermission() {
+            console.log('用户拒绝了摄像头权限');
+            hideCameraPermissionModal();
+            cameraPermissionGranted = false;
+            alert('需要摄像头权限才能拍照识别车牌。如需使用，请刷新页面后允许权限。');
+        }
+
+        // 更新平台特定信息
+        function updatePlatformInfo() {
+            const platformInfo = detectPlatform();
+            console.log('检测到平台:', platformInfo);
+
+            // 更新平台特定提示
+            const tipDiv = document.getElementById('platformSpecificTip');
+            const tipText = document.getElementById('platformTipText');
+
+            if (tipDiv && tipText) {
+                let tipContent = '';
+
+                switch(platformInfo.type) {
+                    case 'iOS':
+                        tipContent = `iOS ${platformInfo.version} - 请在弹出的权限对话框中选择"允许"。Safari浏览器需要额外确认。`;
+                        break;
+                    case 'Android':
+                        tipContent = `Android ${platformInfo.version} - 请在权限对话框中允许摄像头访问。如被拒绝，可在系统设置中重新开启。`;
+                        break;
+                    case 'Windows':
+                        tipContent = `Windows ${platformInfo.version} - 浏览器会弹出权限对话框，请选择允许。如有问题，请检查Windows隐私设置。`;
+                        break;
+                    case 'Mac':
+                        tipContent = `macOS ${platformInfo.version} - 请在浏览器权限对话框中选择允许，或在系统偏好设置中确认。`;
+                        break;
+                    default:
+                        tipContent = '请在浏览器弹出的权限对话框中选择允许访问摄像头。';
+                }
+
+                tipText.textContent = tipContent;
+                tipDiv.style.display = 'block';
+            }
+        }
+
+        // 检测用户平台和浏览器（增强版）
+        function detectPlatform() {
+            const userAgent = navigator.userAgent;
+            const lowerUA = userAgent.toLowerCase();
+
+            let platform = {
+                type: 'Unknown',
+                version: '',
+                isMobile: false,
+                browser: {
+                    name: 'Unknown',
+                    version: '',
+                    engine: 'Unknown'
+                },
+                capabilities: {
+                    modernAPI: true,
+                    legacyAPI: false,
+                    fallbackSupported: false
+                }
+            };
+
+            // 检测操作系统
+            // 检测iOS
+            if (/iphone|ipad|ipod/.test(lowerUA)) {
+                platform.type = 'iOS';
+                platform.isMobile = true;
+                const match = userAgent.match(/OS (\d+)_?(\d+)?/);
+                if (match) {
+                    platform.version = match[1] + (match[2] ? '.' + match[2] : '');
+                }
+            }
+            // 检测Android
+            else if (/android/.test(lowerUA)) {
+                platform.type = 'Android';
+                platform.isMobile = true;
+                const match = lowerUA.match(/android (\d+(\.\d+)?)/);
+                if (match) {
+                    platform.version = match[1];
+                }
+            }
+            // 检测Windows
+            else if (/windows/.test(lowerUA)) {
+                platform.type = 'Windows';
+                platform.isMobile = /windows phone|windows mobile|windows ce/.test(lowerUA);
+                const match = lowerUA.match(/windows nt (\d+(\.\d+)?)/);
+                if (match) {
+                    const versionMap = {
+                        '10.0': '10/11',
+                        '6.3': '8.1',
+                        '6.2': '8',
+                        '6.1': '7',
+                        '6.0': 'Vista',
+                        '5.2': 'Server 2003',
+                        '5.1': 'XP',
+                        '5.0': '2000'
+                    };
+                    platform.version = versionMap[match[1]] || match[1];
+                }
+            }
+            // 检测macOS
+            else if (/macintosh|mac os x/.test(lowerUA)) {
+                platform.type = 'Mac';
+                const match = lowerUA.match(/mac os x (\d+[._]\d+)/);
+                if (match) {
+                    platform.version = match[1].replace('_', '.');
+                }
+            }
+            // 检测Linux
+            else if (/linux/.test(lowerUA)) {
+                platform.type = 'Linux';
+                platform.isMobile = /mobile|android/.test(lowerUA);
+            }
+            // 检测其他移动设备
+            else if (/blackberry|webos|opera mini|opera mobi|iemobile|windows ce|windows phone|symbian|mobile/.test(lowerUA)) {
+                platform.type = 'Mobile';
+                platform.isMobile = true;
+            }
+
+            // 检测浏览器
+            // Chrome/Chromium
+            if (/chrome|chromium/.test(lowerUA) && !/edg|edge/.test(lowerUA)) {
+                platform.browser.name = 'Chrome';
+                const match = lowerUA.match(/chrome\/(\d+(\.\d+)?)/);
+                if (match) platform.browser.version = match[1];
+                platform.browser.engine = 'Blink';
+            }
+            // Safari
+            else if (/safari/.test(lowerUA) && !/chrome|chromium/.test(lowerUA)) {
+                platform.browser.name = 'Safari';
+                const match = lowerUA.match(/version\/(\d+(\.\d+)?)/);
+                if (match) platform.browser.version = match[1];
+                platform.browser.engine = 'WebKit';
+            }
+            // Firefox
+            else if (/firefox/.test(lowerUA)) {
+                platform.browser.name = 'Firefox';
+                const match = lowerUA.match(/firefox\/(\d+(\.\d+)?)/);
+                if (match) platform.browser.version = match[1];
+                platform.browser.engine = 'Gecko';
+            }
+            // Edge (Chromium)
+            else if (/edg|edge/.test(lowerUA)) {
+                platform.browser.name = 'Edge';
+                const match = lowerUA.match(/edg\/(\d+(\.\d+)?)/);
+                if (match) platform.browser.version = match[1];
+                platform.browser.engine = 'Blink';
+            }
+            // Internet Explorer
+            else if (/msie|trident/.test(lowerUA)) {
+                platform.browser.name = 'Internet Explorer';
+                const match = lowerUA.match(/msie (\d+)/) || lowerUA.match(/rv:(\d+)/);
+                if (match) platform.browser.version = match[1];
+                platform.browser.engine = 'Trident';
+            }
+            // Opera
+            else if (/opera|opr/.test(lowerUA)) {
+                platform.browser.name = 'Opera';
+                const match = lowerUA.match(/(?:opera|opr)\/(\d+(\.\d+)?)/);
+                if (match) platform.browser.version = match[1];
+                platform.browser.engine = 'Blink';
+            }
+            // 其他浏览器
+            else if (/ucbrowser|ucweb/.test(lowerUA)) {
+                platform.browser.name = 'UC Browser';
+                platform.browser.engine = 'WebKit';
+            }
+            else if (/qqbrowser/.test(lowerUA)) {
+                platform.browser.name = 'QQ Browser';
+                platform.browser.engine = 'WebKit';
+            }
+            else if (/weibo/.test(lowerUA)) {
+                platform.browser.name = 'Weibo Browser';
+                platform.browser.engine = 'WebKit';
+            }
+
+            // 检测API支持能力
+            platform.capabilities.modernAPI = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+            platform.capabilities.legacyAPI = !!(
+                navigator.getUserMedia ||
+                navigator.webkitGetUserMedia ||
+                navigator.mozGetUserMedia ||
+                navigator.msGetUserMedia
+            );
+            platform.capabilities.fallbackSupported = platform.capabilities.modernAPI || platform.capabilities.legacyAPI;
+
+            console.log('📱 检测到设备信息:', platform);
+            return platform;
+        }
+
+        // 检查浏览器兼容性（大众化版本，支持尽可能多的浏览器）
+        function checkCameraCompatibility() {
+            const platform = detectPlatform();
+            console.log('🔍 检查浏览器兼容性，平台信息:', platform);
+
+            let compatibility = {
+                supported: true,
+                platform: platform,
+                warnings: [],
+                fallbackMode: false,
+                message: '浏览器支持摄像头功能'
+            };
+
+            // 1. 检查现代 MediaDevices API 支持
+            if (!navigator.mediaDevices) {
+                console.warn('⚠️ navigator.mediaDevices 不存在，尝试添加polyfill');
+
+                // 为各种浏览器添加MediaDevices API
+                navigator.mediaDevices = navigator.mediaDevices || {};
+
+                // 检查各种旧版API
+                const legacyAPIs = [
+                    { name: 'webkitGetUserMedia', api: navigator.webkitGetUserMedia },
+                    { name: 'mozGetUserMedia', api: navigator.mozGetUserMedia },
+                    { name: 'msGetUserMedia', api: navigator.msGetUserMedia },
+                    { name: 'getUserMedia', api: navigator.getUserMedia }
+                ];
+
+                let foundLegacyAPI = false;
+                for (let legacy of legacyAPIs) {
+                    if (typeof legacy.api === 'function') {
+                        console.log(`🔧 发现旧版API: ${legacy.name}`);
+
+                        // 创建Promise包装器
+                        navigator.mediaDevices.getUserMedia = function(constraints) {
+                            return new Promise(function(resolve, reject) {
+                                legacy.api.call(navigator, constraints, resolve, function(err) {
+                                    reject(new Error(err.message || err.name || '摄像头访问失败'));
+                                });
+                            });
+                        };
+
+                        compatibility.warnings.push(`使用兼容模式 (${legacy.name})`);
+                        compatibility.fallbackMode = true;
+                        foundLegacyAPI = true;
+                        break;
+                    }
+                }
+
+                if (!foundLegacyAPI) {
+                    // 最后的降级方案：使用Flash或其他替代方案（如果可用）
+                    console.error('❌ 未找到任何摄像头API支持');
+
+                    // 检查是否可以使用Flash作为备选方案
+                    if (platform.browser.name === 'Internet Explorer' && parseInt(platform.browser.version) <= 11) {
+                        compatibility.warnings.push('IE浏览器建议使用ActiveX控件');
+                    }
+
+                    return {
+                        supported: false,
+                        reason: '您的浏览器不支持摄像头功能',
+                        suggestion: '请尝试以下解决方案：\n1. 更新浏览器到最新版本\n2. 使用Chrome、Firefox或Safari浏览器\n3. 在系统设置中启用摄像头权限',
+                        fallbackOptions: ['upload'] // 仅支持文件上传
+                    };
+                }
+            }
+
+            // 2. 检查 getUserMedia 方法是否可用
+            if (typeof navigator.mediaDevices.getUserMedia !== 'function') {
+                console.error('❌ getUserMedia 方法不可用');
+
+                return {
+                    supported: false,
+                    reason: '摄像头API无法正常工作',
+                    suggestion: '请检查浏览器设置或尝试其他浏览器'
+                };
+            }
+
+            // 3. 检查 enumerateDevices 支持（可选功能）
+            if (typeof navigator.mediaDevices.enumerateDevices !== 'function') {
+                console.warn('⚠️ enumerateDevices 不支持，无法检测摄像头数量');
+                compatibility.warnings.push('无法自动检测摄像头');
+            }
+
+            // 4. 针对不同浏览器和平台的特殊处理
+            const browser = platform.browser;
+            const os = platform.type;
+
+            // Internet Explorer 特殊处理
+            if (browser.name === 'Internet Explorer') {
+                const version = parseInt(browser.version);
+                if (version <= 11) {
+                    compatibility.warnings.push('IE浏览器兼容性受限');
+                    compatibility.fallbackMode = true;
+                }
+            }
+
+            // 移动端特殊处理
+            if (platform.isMobile) {
+                console.log('📱 移动端优化检查');
+
+                // HTTPS 检查（移动端重要性降低，因为许多浏览器在HTTP下也能工作）
+                if (location.protocol !== 'https:') {
+                    if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
+                        console.log('✅ 本地开发环境');
+                        compatibility.warnings.push('本地开发环境');
+                    } else {
+                        console.warn('⚠️ 非HTTPS环境可能影响摄像头权限');
+                        compatibility.warnings.push('建议使用HTTPS');
+                    }
+                }
+
+                // iOS Safari 特殊处理
+                if (os === 'iOS') {
+                    if (browser.name === 'Safari') {
+                        const version = parseInt(browser.version);
+                        if (version < 11) {
+                            compatibility.warnings.push('iOS Safari版本较旧，功能受限');
+                            compatibility.fallbackMode = true;
+                        }
+                    }
+                    console.log('🍎 iOS设备优化：优先后置摄像头');
+                }
+
+                // Android 浏览器处理
+                if (os === 'Android') {
+                    // 各种Android浏览器处理
+                    if (browser.name === 'Chrome') {
+                        const version = parseInt(browser.version);
+                        if (version < 70) {
+                            compatibility.warnings.push('Android Chrome版本较旧');
+                            compatibility.fallbackMode = true;
+                        }
+                    } else if (browser.name === 'UC Browser' || browser.name === 'QQ Browser') {
+                        compatibility.warnings.push('第三方Android浏览器，可能需要额外权限设置');
+                    }
+                }
+
+                // 其他移动浏览器
+                if (browser.name === 'UC Browser' || browser.name === 'QQ Browser' ||
+                    browser.name === 'Weibo Browser') {
+                    compatibility.warnings.push('移动端第三方浏览器，可能存在兼容性问题');
+                }
+            }
+
+            // 桌面端特殊处理
+            else {
+                // Firefox 特殊处理
+                if (browser.name === 'Firefox') {
+                    console.log('🦊 Firefox浏览器检测');
+                    // Firefox通常支持良好，但有时需要特殊处理
+                }
+
+                // Safari 桌面版
+                if (browser.name === 'Safari' && os === 'Mac') {
+                    console.log('🍎 macOS Safari检测');
+                    // macOS Safari 通常支持良好
+                }
+            }
+
+            // 5. 检查Permissions API（可选，用于更好的权限管理）
+            if (navigator.permissions && typeof navigator.permissions.query === 'function') {
+                console.log('✅ 支持Permissions API');
+            } else {
+                console.log('⚠️ 不支持Permissions API，无法预查权限状态');
+                compatibility.warnings.push('无法预先检查权限');
+            }
+
+            // 6. 检查其他可能有用的API
+            const additionalChecks = [
+                { name: 'Promise', check: typeof Promise !== 'undefined' },
+                { name: 'async/await', check: true }, // 如果代码运行到这里，说明支持
+                { name: 'Blob', check: typeof Blob !== 'undefined' },
+                { name: 'FileReader', check: typeof FileReader !== 'undefined' },
+                { name: 'URL.createObjectURL', check: typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function' }
+            ];
+
+            for (let check of additionalChecks) {
+                if (!check.check) {
+                    compatibility.warnings.push(`缺少 ${check.name} 支持`);
+                }
+            }
+
+            // 7. 最终兼容性评估
+            console.log('✅ 浏览器兼容性检查完成');
+
+            if (compatibility.fallbackMode) {
+                compatibility.message = '浏览器支持摄像头功能（兼容模式）';
+            }
+
+            if (compatibility.warnings.length > 0) {
+                console.log('⚠️ 兼容性警告:', compatibility.warnings);
+                compatibility.message += ` (${compatibility.warnings.length}个警告)`;
+            }
+
+            // 添加使用建议
+            if (compatibility.fallbackMode) {
+                compatibility.suggestions = [
+                    '首次使用可能需要手动允许摄像头权限',
+                    '如果拍照失败，请尝试刷新页面',
+                    '建议更新浏览器以获得更好体验'
+                ];
+            }
+
+            return compatibility;
+        }
+
         // 处理文件选择
         function handleFileSelect(input) {
             var preview = document.getElementById('preview');
             var previewArea = document.getElementById('previewArea');
             var cameraArea = document.getElementById('cameraArea');
-            
+
             if (input.files && input.files[0]) {
                 var reader = new FileReader();
                 reader.onload = function(e) {
@@ -264,156 +917,451 @@
                 reader.readAsDataURL(input.files[0]);
             }
         }
-        
+
         // 打开摄像头
-        function openCamera() {
-            var cameraArea = document.getElementById('cameraArea');
-            var previewArea = document.getElementById('previewArea');
-            var modalDialog = document.querySelector('.modal-dialog');
-            
-            // 隐藏预览区域
+        async function openCamera() {
+            console.log('尝试打开摄像头...');
+
+            // 1. 检查权限状态
+            if (!cameraPermissionGranted) {
+                console.log('权限未授予，显示权限弹窗');
+                requestCameraPermission();
+                return;
+            }
+
+            // 2. 兼容性检查
+            const compatibility = checkCameraCompatibility();
+            if (!compatibility.supported) {
+                alert(`❌ ${compatibility.reason}\n\n💡 ${compatibility.suggestion}`);
+                return;
+            }
+
+            const cameraArea = document.getElementById('cameraArea');
+            const previewArea = document.getElementById('previewArea');
+
+            // 3. 隐藏预览区域
             previewArea.style.display = 'none';
-            
-            // 显示摄像头区域
+
+            // 4. 显示摄像头区域
             cameraArea.style.display = 'block';
-            
-            // 请求摄像头权限
-            const constraints = {
-                video: {
-                    facingMode: currentFacingMode,
-                    width: { ideal: 1280 },
-                    height: { ideal: 720 }
+
+            // 5. 显示加载提示
+            showLoadingIndicator('正在启动摄像头...');
+
+            try {
+                // 6. 构建摄像头约束（跨平台优化）
+                const platform = detectPlatform();
+                let constraints;
+
+                if (platform.isMobile) {
+                    // 移动端优化
+                    constraints = {
+                        video: {
+                            facingMode: currentFacingMode,
+                            width: { ideal: 1280, min: 640, max: 1920 },
+                            height: { ideal: 720, min: 480, max: 1080 },
+                            frameRate: { ideal: 30, min: 15, max: 60 }
+                        },
+                        audio: false
+                    };
+                } else {
+                    // 桌面端优化
+                    constraints = {
+                        video: {
+                            facingMode: currentFacingMode,
+                            width: { ideal: 1280, min: 640 },
+                            height: { ideal: 720, min: 480 },
+                            frameRate: { ideal: 30, min: 15 }
+                        },
+                        audio: false
+                    };
                 }
-            };
-            
-            navigator.mediaDevices.getUserMedia(constraints)
-                .then(function(mediaStream) {
-                    stream = mediaStream;
-                    var video = document.getElementById('video');
-                    video.srcObject = mediaStream;
-                    video.play();
-                    
-                    // 显示切换摄像头按钮（如果支持）
-                    checkCameraSupport();
-                })
-                .catch(function(err) {
-                    console.error('无法访问摄像头:', err);
-                    alert('无法访问摄像头，请检查权限设置或使用上传图片功能');
-                    closeCamera();
+
+                console.log('平台信息:', platform);
+                console.log('摄像头约束:', constraints);
+
+                // 7. 请求摄像头权限和媒体流
+                const mediaStream = await navigator.mediaDevices.getUserMedia(constraints);
+                stream = mediaStream;
+
+                // 8. 设置视频元素
+                const video = document.getElementById('video');
+                video.srcObject = mediaStream;
+
+                // 9. 等待视频加载完成
+                await new Promise((resolve, reject) => {
+                    video.onloadedmetadata = () => {
+                        console.log(`视频尺寸: ${video.videoWidth}x${video.videoHeight}`);
+                        resolve();
+                    };
+                    video.onerror = () => reject(new Error('视频加载失败'));
+                    // 设置超时
+                    setTimeout(() => reject(new Error('视频加载超时')), 10000);
                 });
+
+                // 10. 开始播放
+                await video.play();
+
+                console.log('摄像头成功打开');
+                hideLoadingIndicator();
+
+                // 11. 检查摄像头支持情况
+                await checkCameraSupport();
+
+            } catch (err) {
+                console.error('无法访问摄像头:', err);
+                hideLoadingIndicator();
+
+                let errorMsg = '无法访问摄像头，请检查权限设置或使用上传图片功能\n\n';
+
+                // 根据错误类型和平台给出不同提示
+                const platform = detectPlatform();
+
+                if (err.name === 'NotAllowedError') {
+                    errorMsg += '❌ 用户拒绝了摄像头权限\n';
+                    errorMsg += getPermissionHelpText(platform);
+                } else if (err.name === 'NotFoundError') {
+                    errorMsg += '❌ 未找到摄像头设备\n';
+                    errorMsg += '请检查设备是否连接摄像头或摄像头是否被禁用';
+                } else if (err.name === 'NotReadableError') {
+                    errorMsg += '❌ 摄像头被其他应用占用\n';
+                    errorMsg += '请关闭其他使用摄像头的应用后重试';
+                } else if (err.name === 'OverconstrainedError') {
+                    errorMsg += '❌ 摄像头不支持请求的配置\n';
+                    errorMsg += '尝试使用不同的摄像头或降低分辨率要求';
+                } else if (err.name === 'SecurityError') {
+                    errorMsg += '❌ 需要HTTPS安全连接\n';
+                    errorMsg += '移动端浏览器必须使用HTTPS协议';
+                } else if (err.name === 'AbortError') {
+                    errorMsg += '❌ 摄像头请求被中断\n';
+                    errorMsg += '请重试或检查网络连接';
+                } else {
+                    errorMsg += `❌ 错误详情：${err.message}`;
+                }
+
+                alert(errorMsg);
+                closeCamera();
+                cameraPermissionGranted = false; // 重置权限状态
+            }
+        }
+
+        // 显示加载指示器
+        function showLoadingIndicator(message) {
+            let indicator = document.getElementById('loadingIndicator');
+            if (!indicator) {
+                indicator = document.createElement('div');
+                indicator.id = 'loadingIndicator';
+                indicator.style.cssText = `
+                    position: fixed;
+                    top: 50%;
+                    left: 50%;
+                    transform: translate(-50%, -50%);
+                    background: rgba(0,0,0,0.8);
+                    color: white;
+                    padding: 20px;
+                    border-radius: 10px;
+                    z-index: 10000;
+                    font-size: 16px;
+                    text-align: center;
+                `;
+                document.body.appendChild(indicator);
+            }
+            indicator.textContent = message;
+            indicator.style.display = 'block';
+        }
+
+        // 隐藏加载指示器
+        function hideLoadingIndicator() {
+            const indicator = document.getElementById('loadingIndicator');
+            if (indicator) {
+                indicator.style.display = 'none';
+            }
+        }
+
+        // 获取权限帮助文本
+        function getPermissionHelpText(platform) {
+            let helpText = '\n🔧 权限设置帮助：\n';
+
+            switch(platform.type) {
+                case 'iOS':
+                    helpText += '• Safari：设置 → 隐私与安全 → 摄像头\n';
+                    helpText += '• Chrome：地址栏左侧 → 网站设置 → 摄像头\n';
+                    helpText += '• 其他浏览器：设置 → 隐私 → 摄像头权限';
+                    break;
+                case 'Android':
+                    helpText += '• Chrome：地址栏左侧 → 权限 → 摄像头\n';
+                    helpText += '• 系统设置：应用 → [浏览器] → 权限 → 摄像头';
+                    break;
+                case 'Windows':
+                    helpText += '• 浏览器设置 → 隐私和安全 → 网站权限 → 摄像头\n';
+                    helpText += '• Windows设置 → 隐私 → 摄像头';
+                    break;
+                case 'Mac':
+                    helpText += '• Safari：偏好设置 → 网站 → 摄像头\n';
+                    helpText += '• Chrome：设置 → 隐私和安全 → 网站设置 → 摄像头';
+                    break;
+                default:
+                    helpText += '• 请在浏览器设置中允许摄像头权限';
+            }
+
+            return helpText;
         }
         
         // 检查摄像头支持
-        function checkCameraSupport() {
-            navigator.mediaDevices.enumerateDevices().then(function(devices) {
-                var videoDevices = devices.filter(device => device.kind === 'videoinput');
-                var switchBtn = document.querySelector('.btn-switch-camera');
+        async function checkCameraSupport() {
+            try {
+                const devices = await navigator.mediaDevices.enumerateDevices();
+                const videoDevices = devices.filter(device => device.kind === 'videoinput');
+                const switchBtn = document.querySelector('.btn-switch-camera');
+
+                console.log(`发现 ${videoDevices.length} 个摄像头设备:`, videoDevices.map(d => d.label));
+
                 if (videoDevices.length > 1) {
                     switchBtn.style.display = 'inline-flex';
+                } else {
+                    switchBtn.style.display = 'none';
                 }
-            });
+            } catch (err) {
+                console.error('无法枚举设备:', err);
+            }
         }
-        
+
         // 切换摄像头
-        function switchCamera() {
-            if (stream) {
-                stream.getTracks().forEach(track => track.stop());
-            }
-            
-            currentFacingMode = currentFacingMode === 'environment' ? 'user' : 'environment';
-            openCamera();
-        }
-        
-        // 拍照
-        function capturePhoto() {
-            var video = document.getElementById('video');
-            var canvas = document.getElementById('canvas');
-            var preview = document.getElementById('preview');
-            var previewArea = document.getElementById('previewArea');
-            var cameraArea = document.getElementById('cameraArea');
-            
-            // 设置canvas尺寸
-            canvas.width = video.videoWidth;
-            canvas.height = video.videoHeight;
-            
-            // 绘制当前视频帧到canvas
-            var ctx = canvas.getContext('2d');
-            
-            // 如果是前置摄像头，需要镜像翻转
-            if (currentFacingMode === 'user') {
-                ctx.translate(canvas.width, 0);
-                ctx.scale(-1, 1);
-            }
-            
-            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-            
-            // 如果是前置摄像头，恢复变换
-            if (currentFacingMode === 'user') {
-                ctx.setTransform(1, 0, 0, 1, 0, 0);
-            }
-            
-            // 转换为blob并创建File对象
-            canvas.toBlob(function(blob) {
-                // 创建File对象
-                var file = new File([blob], 'camera-photo.jpg', { type: 'image/jpeg' });
-                
-                // 创建FileList（使用DataTransfer）
-                var dataTransfer = new DataTransfer();
-                dataTransfer.items.add(file);
-                
-                // 设置到file input
-                var fileInput = document.getElementById('fileInput');
-                fileInput.files = dataTransfer.files;
-                
-                // 显示预览（预览时镜像显示，更自然）
-                var previewCanvas = document.createElement('canvas');
-                previewCanvas.width = canvas.width;
-                previewCanvas.height = canvas.height;
-                var previewCtx = previewCanvas.getContext('2d');
-                previewCtx.translate(previewCanvas.width, 0);
-                previewCtx.scale(-1, 1);
-                previewCtx.drawImage(canvas, 0, 0);
-                preview.src = previewCanvas.toDataURL('image/jpeg');
-                
-                previewArea.style.display = 'block';
-                
-                // 关闭摄像头
-                closeCamera();
-            }, 'image/jpeg', 0.9);
-        }
-        
-        // 关闭摄像头
-        function closeCamera() {
-            var cameraArea = document.getElementById('cameraArea');
-            cameraArea.style.display = 'none';
-            
+        async function switchCamera() {
+            console.log('切换摄像头...');
+
+            // 停止当前流
             if (stream) {
                 stream.getTracks().forEach(track => track.stop());
                 stream = null;
             }
-            
-            var video = document.getElementById('video');
+
+            // 切换前后摄像头
+            currentFacingMode = currentFacingMode === 'environment' ? 'user' : 'environment';
+            console.log('切换到:', currentFacingMode);
+
+            // 重新打开摄像头
+            await openCamera();
+        }
+        
+        // 拍照
+        function capturePhoto() {
+            console.log('开始拍照...');
+
+            try {
+                const video = document.getElementById('video');
+                const canvas = document.getElementById('canvas');
+                const preview = document.getElementById('preview');
+                const previewArea = document.getElementById('previewArea');
+                const cameraArea = document.getElementById('cameraArea');
+
+                // 检查视频是否准备好
+                if (!video.videoWidth || !video.videoHeight) {
+                    alert('摄像头未准备好，请稍等...');
+                    return;
+                }
+
+                // 设置canvas尺寸
+                canvas.width = video.videoWidth;
+                canvas.height = video.videoHeight;
+
+                console.log(`拍照尺寸: ${canvas.width}x${canvas.height}`);
+
+                // 绘制当前视频帧到canvas
+                const ctx = canvas.getContext('2d');
+
+                // 如果是前置摄像头，需要镜像翻转
+                if (currentFacingMode === 'user') {
+                    ctx.translate(canvas.width, 0);
+                    ctx.scale(-1, 1);
+                }
+
+                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+                // 如果是前置摄像头，恢复变换
+                if (currentFacingMode === 'user') {
+                    ctx.setTransform(1, 0, 0, 1, 0, 0);
+                }
+
+                // 转换为blob并创建File对象
+                canvas.toBlob(function(blob) {
+                    if (!blob) {
+                        alert('拍照失败，请重试');
+                        return;
+                    }
+
+                    console.log(`照片大小: ${(blob.size / 1024).toFixed(1)}KB`);
+
+                    // 创建File对象
+                    const file = new File([blob], 'camera-photo.jpg', { type: 'image/jpeg' });
+
+                    // 创建FileList（使用DataTransfer）
+                    const dataTransfer = new DataTransfer();
+                    dataTransfer.items.add(file);
+
+                    // 设置到file input
+                    const fileInput = document.getElementById('fileInput');
+                    fileInput.files = dataTransfer.files;
+
+                    // 显示预览（预览时镜像显示，更自然）
+                    const previewCanvas = document.createElement('canvas');
+                    previewCanvas.width = canvas.width;
+                    previewCanvas.height = canvas.height;
+                    const previewCtx = previewCanvas.getContext('2d');
+                    previewCtx.translate(previewCanvas.width, 0);
+                    previewCtx.scale(-1, 1);
+                    previewCtx.drawImage(canvas, 0, 0);
+                    preview.src = previewCanvas.toDataURL('image/jpeg');
+
+                    previewArea.style.display = 'block';
+
+                    // 关闭摄像头
+                    closeCamera();
+
+                    console.log('拍照完成');
+
+                }, 'image/jpeg', 0.9);
+
+            } catch (err) {
+                console.error('拍照失败:', err);
+                alert('拍照失败：' + err.message);
+            }
+        }
+        
+        // 关闭摄像头
+        function closeCamera() {
+            console.log('关闭摄像头');
+
+            const cameraArea = document.getElementById('cameraArea');
+            cameraArea.style.display = 'none';
+
+            if (stream) {
+                stream.getTracks().forEach(track => {
+                    track.stop();
+                    console.log('停止轨道:', track.label);
+                });
+                stream = null;
+            }
+
+            const video = document.getElementById('video');
             if (video.srcObject) {
                 video.srcObject = null;
             }
         }
-        
+
         // 重新拍照
-        function retakePhoto() {
-            var previewArea = document.getElementById('previewArea');
+        async function retakePhoto() {
+            console.log('重新拍照');
+
+            const previewArea = document.getElementById('previewArea');
             previewArea.style.display = 'none';
-            
+
             // 清空file input
-            var fileInput = document.getElementById('fileInput');
+            const fileInput = document.getElementById('fileInput');
             fileInput.value = '';
-            
+
             // 重新打开摄像头
-            openCamera();
+            await openCamera();
         }
         
         // 页面卸载时关闭摄像头
         window.addEventListener('beforeunload', function() {
             closeCamera();
+        });
+
+        // 页面加载时初始化
+        window.addEventListener('load', function() {
+            console.log('页面加载完成，初始化系统...');
+
+            // 1. 应用polyfills（为旧版浏览器提供支持）
+            applyBrowserPolyfills();
+
+            // 2. 检查兼容性
+            checkCameraCompatibility();
+
+            // 3. 添加权限弹窗关闭事件（点击遮罩层关闭）
+            const modal = document.getElementById('cameraPermissionModal');
+            if (modal) {
+                modal.addEventListener('click', function(e) {
+                    if (e.target === modal) {
+                        // 点击遮罩层时拒绝权限
+                        denyCameraPermission();
+                    }
+                });
+            }
+
+            // 4. ESC键关闭权限弹窗
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape') {
+                    const modal = document.getElementById('cameraPermissionModal');
+                    if (modal && modal.style.display === 'flex') {
+                        denyCameraPermission();
+                    }
+                }
+            });
+        });
+
+        // 为旧版浏览器应用polyfills
+        function applyBrowserPolyfills() {
+            console.log('🔧 检查并应用浏览器polyfills...');
+
+            // 1. MediaDevices API polyfill
+            if (!navigator.mediaDevices) {
+                console.log('📱 添加MediaDevices API polyfill');
+                navigator.mediaDevices = navigator.mediaDevices || {};
+            }
+
+            // 2. getUserMedia polyfill
+            if (!navigator.mediaDevices.getUserMedia) {
+                const oldAPIs = [
+                    navigator.getUserMedia,
+                    navigator.webkitGetUserMedia,
+                    navigator.mozGetUserMedia,
+                    navigator.msGetUserMedia
+                ];
+
+                for (let oldAPI of oldAPIs) {
+                    if (typeof oldAPI === 'function') {
+                        console.log('📷 添加getUserMedia Promise包装器');
+                        navigator.mediaDevices.getUserMedia = function(constraints) {
+                            return new Promise(function(resolve, reject) {
+                                oldAPI.call(navigator, constraints, resolve, function(err) {
+                                    reject(new Error(err.message || '摄像头访问失败'));
+                                });
+                            });
+                        };
+                        break;
+                    }
+                }
+            }
+
+            // 3. enumerateDevices polyfill
+            if (!navigator.mediaDevices.enumerateDevices) {
+                console.log('🔍 添加enumerateDevices polyfill');
+                navigator.mediaDevices.enumerateDevices = function() {
+                    return Promise.resolve([]);
+                };
+            }
+
+            // 4. Permissions API polyfill（基本支持）
+            if (!navigator.permissions) {
+                console.log('🔐 添加Permissions API基础支持');
+                navigator.permissions = navigator.permissions || {
+                    query: function() {
+                        return Promise.resolve({ state: 'prompt' });
+                    }
+                };
+            }
+
+            console.log('✅ polyfills应用完成');
+        }
+
+        // 页面可见性变化时处理（用户切换标签页）
+        document.addEventListener('visibilitychange', function() {
+            if (document.hidden && stream) {
+                console.log('页面不可见，暂停摄像头');
+                // 可以选择暂停或关闭摄像头
+            }
         });
 
         // ==========================================

@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>摄像头测试页面</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .test-section { margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 5px; }
+        .success { background-color: #d4edda; border-color: #c3e6cb; }
+        .error { background-color: #f8d7da; border-color: #f5c6cb; }
+        .warning { background-color: #fff3cd; border-color: #ffeaa7; }
+        button { padding: 10px 20px; margin: 5px; cursor: pointer; }
+        video { max-width: 100%; border: 1px solid #ccc; }
+        #results { margin-top: 20px; }
+    </style>
+</head>
+<body>
+    <h1>📷 摄像头兼容性测试</h1>
+
+    <div id="platform-info" class="test-section">
+        <h3>📱 设备与浏览器信息</h3>
+        <div id="platform-result">检测中...</div>
+    </div>
+
+    <div id="browser-apis" class="test-section">
+        <h3>🔧 浏览器API支持情况</h3>
+        <div id="apis-result">检测中...</div>
+    </div>
+
+    <div id="compatibility-test" class="test-section">
+        <h3>1. 浏览器兼容性检查</h3>
+        <div id="compatibility-result">检查中...</div>
+        <button onclick="applyFixes()" id="fix-button" style="display:none; margin-top: 10px;">🔧 应用兼容性修复</button>
+    </div>
+
+    <div id="https-test" class="test-section">
+        <h3>2. HTTPS检查</h3>
+        <div id="https-result">检查中...</div>
+    </div>
+
+    <div id="permission-test" class="test-section">
+        <h3>3. 摄像头权限测试</h3>
+        <div id="permission-result">未测试</div>
+        <button onclick="testCameraPermission()">测试摄像头权限</button>
+    </div>
+
+    <div id="camera-test" class="test-section">
+        <h3>4. 摄像头功能测试</h3>
+        <div id="camera-result">未测试</div>
+        <button onclick="startCameraTest()">启动摄像头测试</button>
+        <button onclick="stopCameraTest()">停止测试</button>
+        <br><br>
+        <video id="testVideo" autoplay playsinline style="display:none;"></video>
+    </div>
+
+    <div id="results" class="test-section">
+        <h3>📊 测试结果</h3>
+        <pre id="results-content"></pre>
+    </div>
+
+    <script>
+        let testStream = null;
+        let results = {};
+
+        // 检测用户平台和浏览器（增强版）
+        function detectPlatform() {
+            const userAgent = navigator.userAgent;
+            const lowerUA = userAgent.toLowerCase();
+
+            let platform = {
+                type: 'Unknown',
+                version: '',
+                isMobile: false,
+                browser: {
+                    name: 'Unknown',
+                    version: '',
+                    engine: 'Unknown'
+                },
+                capabilities: {
+                    modernAPI: true,
+                    legacyAPI: false,
+                    fallbackSupported: false
+                }
+            };
+
+            // 检测操作系统
+            // 检测iOS
+            if (/iphone|ipad|ipod/.test(lowerUA)) {
+                platform.type = 'iOS';
+                platform.isMobile = true;
+                const match = userAgent.match(/OS (\d+)_?(\d+)?/);
+                if (match) {
+                    platform.version = match[1] + (match[2] ? '.' + match[2] : '');
+                }
+            }
+            // 检测Android
+            else if (/android/.test(lowerUA)) {
+                platform.type = 'Android';
+                platform.isMobile = true;
+                const match = lowerUA.match(/android (\d+(\.\d+)?)/);
+                if (match) {
+                    platform.version = match[1];
+                }
+            }
+            // 检测Windows
+            else if (/windows/.test(lowerUA)) {
+                platform.type = 'Windows';
+                platform.isMobile = /windows phone|windows mobile|windows ce/.test(lowerUA);
+                const match = lowerUA.match(/windows nt (\d+(\.\d+)?)/);
+                if (match) {
+                    const versionMap = {
+                        '10.0': '10/11',
+                        '6.3': '8.1',
+                        '6.2': '8',
+                        '6.1': '7',
+                        '6.0': 'Vista',
+                        '5.2': 'Server 2003',
+                        '5.1': 'XP',
+                        '5.0': '2000'
+                    };
+                    platform.version = versionMap[match[1]] || match[1];
+                }
+            }
+            // 检测macOS
+            else if (/macintosh|mac os x/.test(lowerUA)) {
+                platform.type = 'Mac';
+                const match = lowerUA.match(/mac os x (\d+[._]\d+)/);
+                if (match) {
+                    platform.version = match[1].replace('_', '.');
+                }
+            }
+            // 检测Linux
+            else if (/linux/.test(lowerUA)) {
+                platform.type = 'Linux';
+                platform.isMobile = /mobile|android/.test(lowerUA);
+            }
+            // 检测其他移动设备
+            else if (/blackberry|webos|opera mini|opera mobi|iemobile|windows ce|windows phone|symbian|mobile/.test(lowerUA)) {
+                platform.type = 'Mobile';
+                platform.isMobile = true;
+            }
+
+            // 检测浏览器
+            // Chrome/Chromium
+            if (/chrome|chromium/.test(lowerUA) && !/edg|edge/.test(lowerUA)) {
+                platform.browser.name = 'Chrome';
+                const match = lowerUA.match(/chrome\/(\d+(\.\d+)?)/);
+                if (match) platform.browser.version = match[1];
+                platform.browser.engine = 'Blink';
+            }
+            // Safari
+            else if (/safari/.test(lowerUA) && !/chrome|chromium/.test(lowerUA)) {
+                platform.browser.name = 'Safari';
+                const match = lowerUA.match(/version\/(\d+(\.\d+)?)/);
+                if (match) platform.browser.version = match[1];
+                platform.browser.engine = 'WebKit';
+            }
+            // Firefox
+            else if (/firefox/.test(lowerUA)) {
+                platform.browser.name = 'Firefox';
+                const match = lowerUA.match(/firefox\/(\d+(\.\d+)?)/);
+                if (match) platform.browser.version = match[1];
+                platform.browser.engine = 'Gecko';
+            }
+            // Edge (Chromium)
+            else if (/edg|edge/.test(lowerUA)) {
+                platform.browser.name = 'Edge';
+                const match = lowerUA.match(/edg\/(\d+(\.\d+)?)/);
+                if (match) platform.browser.version = match[1];
+                platform.browser.engine = 'Blink';
+            }
+            // Internet Explorer
+            else if (/msie|trident/.test(lowerUA)) {
+                platform.browser.name = 'Internet Explorer';
+                const match = lowerUA.match(/msie (\d+)/) || lowerUA.match(/rv:(\d+)/);
+                if (match) platform.browser.version = match[1];
+                platform.browser.engine = 'Trident';
+            }
+            // Opera
+            else if (/opera|opr/.test(lowerUA)) {
+                platform.browser.name = 'Opera';
+                const match = lowerUA.match(/(?:opera|opr)\/(\d+(\.\d+)?)/);
+                if (match) platform.browser.version = match[1];
+                platform.browser.engine = 'Blink';
+            }
+            // 其他浏览器
+            else if (/ucbrowser|ucweb/.test(lowerUA)) {
+                platform.browser.name = 'UC Browser';
+                platform.browser.engine = 'WebKit';
+            }
+            else if (/qqbrowser/.test(lowerUA)) {
+                platform.browser.name = 'QQ Browser';
+                platform.browser.engine = 'WebKit';
+            }
+            else if (/weibo/.test(lowerUA)) {
+                platform.browser.name = 'Weibo Browser';
+                platform.browser.engine = 'WebKit';
+            }
+
+            // 检测API支持能力
+            platform.capabilities.modernAPI = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+            platform.capabilities.legacyAPI = !!(
+                navigator.getUserMedia ||
+                navigator.webkitGetUserMedia ||
+                navigator.mozGetUserMedia ||
+                navigator.msGetUserMedia
+            );
+            platform.capabilities.fallbackSupported = platform.capabilities.modernAPI || platform.capabilities.legacyAPI;
+
+            console.log('📱 检测到设备信息:', platform);
+            return platform;
+        }
+
+        // 显示平台信息
+        function showPlatformInfo() {
+            const platform = detectPlatform();
+            const resultDiv = document.getElementById('platform-result');
+
+            let info = `📱 平台：${platform.type}`;
+            if (platform.version) info += ` ${platform.version}`;
+            info += platform.isMobile ? ' (移动设备)' : ' (桌面设备)';
+
+            info += `<br>🌐 浏览器：${getBrowserInfo()}`;
+            info += `<br>🔗 协议：${location.protocol}`;
+            info += `<br>📍 主机：${location.hostname}`;
+            info += `<br>📺 屏幕：${screen.width}x${screen.height}`;
+            info += `<br>🖥️ 视口：${window.innerWidth}x${window.innerHeight}`;
+
+            resultDiv.innerHTML = info;
+            resultDiv.className = 'test-section success';
+
+            results.platform = platform;
+        }
+
+        // 获取浏览器信息
+        function getBrowserInfo() {
+            const ua = navigator.userAgent;
+            let browser = '未知浏览器';
+
+            if (ua.includes('Chrome') && !ua.includes('Edg')) {
+                const match = ua.match(/Chrome\/(\d+)/);
+                browser = `Chrome ${match ? match[1] : ''}`;
+            } else if (ua.includes('Safari') && !ua.includes('Chrome')) {
+                const match = ua.match(/Version\/(\d+)/);
+                browser = `Safari ${match ? match[1] : ''}`;
+            } else if (ua.includes('Firefox')) {
+                const match = ua.match(/Firefox\/(\d+)/);
+                browser = `Firefox ${match ? match[1] : ''}`;
+            } else if (ua.includes('Edg')) {
+                const match = ua.match(/Edg\/(\d+)/);
+                browser = `Edge ${match ? match[1] : ''}`;
+            }
+
+            return browser;
+        }
+
+        // 检查浏览器API支持
+        function checkBrowserAPIs() {
+            const resultDiv = document.getElementById('apis-result');
+
+            const apis = [
+                { name: 'navigator.mediaDevices', check: !!navigator.mediaDevices },
+                { name: 'navigator.mediaDevices.getUserMedia', check: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) },
+                { name: 'navigator.mediaDevices.enumerateDevices', check: !!(navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) },
+                { name: 'navigator.permissions', check: !!navigator.permissions },
+                { name: 'navigator.permissions.query', check: !!(navigator.permissions && navigator.permissions.query) },
+                { name: 'Promise', check: typeof Promise === 'function' },
+                { name: 'async/await', check: true }, // 如果代码能运行到这里，说明支持
+            ];
+
+            // 检查旧版API
+            const oldAPIs = [
+                'navigator.getUserMedia',
+                'navigator.webkitGetUserMedia',
+                'navigator.mozGetUserMedia',
+                'navigator.msGetUserMedia'
+            ];
+
+            oldAPIs.forEach(api => {
+                if (typeof eval(api) === 'function') {
+                    apis.push({ name: api, check: true });
+                }
+            });
+
+            let html = '<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">';
+
+            apis.forEach(api => {
+                const status = api.check ? '✅' : '❌';
+                const color = api.check ? '#28a745' : '#dc3545';
+                html += `<div style="padding: 4px; border-radius: 4px; background: ${api.check ? '#d4edda' : '#f8d7da'}; color: ${color}; font-size: 0.85rem;">${status} ${api.name}</div>`;
+            });
+
+            html += '</div>';
+
+            resultDiv.innerHTML = html;
+            resultDiv.className = 'test-section success';
+
+            results.apis = apis;
+        }
+
+        // 1. 兼容性检查（增强版）
+        function checkCompatibility() {
+            const resultDiv = document.getElementById('compatibility-result');
+            const platform = detectPlatform();
+
+            let compatibility = {
+                supported: true,
+                warnings: [],
+                fallbackMode: false,
+                message: '浏览器支持摄像头功能'
+            };
+
+            // 检查现代 MediaDevices API
+            if (!navigator.mediaDevices) {
+                console.warn('⚠️ navigator.mediaDevices 不存在，尝试添加polyfill');
+
+                // 为各种浏览器添加MediaDevices API
+                navigator.mediaDevices = navigator.mediaDevices || {};
+
+                // 检查各种旧版API
+                const legacyAPIs = [
+                    { name: 'webkitGetUserMedia', api: navigator.webkitGetUserMedia },
+                    { name: 'mozGetUserMedia', api: navigator.mozGetUserMedia },
+                    { name: 'msGetUserMedia', api: navigator.msGetUserMedia },
+                    { name: 'getUserMedia', api: navigator.getUserMedia }
+                ];
+
+                let foundLegacyAPI = false;
+                for (let legacy of legacyAPIs) {
+                    if (typeof legacy.api === 'function') {
+                        console.log(`🔧 发现旧版API: ${legacy.name}`);
+
+                        // 创建Promise包装器
+                        navigator.mediaDevices.getUserMedia = function(constraints) {
+                            return new Promise(function(resolve, reject) {
+                                legacy.api.call(navigator, constraints, resolve, function(err) {
+                                    reject(new Error(err.message || err.name || '摄像头访问失败'));
+                                });
+                            });
+                        };
+
+                        compatibility.warnings.push(`使用兼容模式 (${legacy.name})`);
+                        compatibility.fallbackMode = true;
+                        foundLegacyAPI = true;
+                        break;
+                    }
+                }
+
+                if (!foundLegacyAPI) {
+                    resultDiv.innerHTML = '❌ 不支持：未找到任何摄像头API<br>💡 尝试：更新浏览器，或使用其他浏览器';
+                    resultDiv.className = 'test-section error';
+
+                    // 显示修复按钮
+                    const fixButton = document.getElementById('fix-button');
+                    fixButton.style.display = 'inline-block';
+                    fixButton.textContent = '🔄 重试检测';
+
+                    results.compatibility = false;
+                    return false;
+                }
+            }
+
+            // 检查 getUserMedia 方法
+            if (typeof navigator.mediaDevices.getUserMedia !== 'function') {
+                resultDiv.innerHTML = '❌ 不支持：getUserMedia方法不可用<br>💡 建议：检查浏览器设置';
+                resultDiv.className = 'test-section error';
+                results.compatibility = false;
+                return false;
+            }
+
+            // 检查 enumerateDevices
+            if (typeof navigator.mediaDevices.enumerateDevices !== 'function') {
+                compatibility.warnings.push('无法检测摄像头数量');
+            }
+
+            // 针对不同浏览器和平台的特殊处理
+            const browser = platform.browser;
+            const os = platform.type;
+
+            // Internet Explorer 特殊处理
+            if (browser.name === 'Internet Explorer') {
+                const version = parseInt(browser.version);
+                if (version <= 11) {
+                    compatibility.warnings.push('IE浏览器兼容性受限');
+                    compatibility.fallbackMode = true;
+                }
+            }
+
+            // 移动端特殊处理
+            if (platform.isMobile) {
+                if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+                    compatibility.warnings.push('移动端建议使用HTTPS');
+                }
+
+                // iOS Safari 特殊处理
+                if (os === 'iOS' && browser.name === 'Safari') {
+                    const version = parseInt(browser.version);
+                    if (version < 11) {
+                        compatibility.warnings.push('iOS Safari版本较旧');
+                        compatibility.fallbackMode = true;
+                    }
+                }
+
+                // Android 浏览器处理
+                if (os === 'Android') {
+                    if (browser.name === 'Chrome') {
+                        const version = parseInt(browser.version);
+                        if (version < 70) {
+                            compatibility.warnings.push('Android Chrome版本较旧');
+                            compatibility.fallbackMode = true;
+                        }
+                    } else if (browser.name === 'UC Browser' || browser.name === 'QQ Browser') {
+                        compatibility.warnings.push('第三方Android浏览器');
+                    }
+                }
+            }
+
+            let resultHTML = '✅ 支持：浏览器支持摄像头功能';
+            if (compatibility.fallbackMode) {
+                resultHTML += ' (兼容模式)';
+            }
+            if (compatibility.warnings.length > 0) {
+                resultHTML += '<br>⚠️ 警告：' + compatibility.warnings.join('、');
+            }
+
+            resultDiv.innerHTML = resultHTML;
+            resultDiv.className = compatibility.warnings.length > 0 ? 'test-section warning' : 'test-section success';
+            results.compatibility = true;
+            results.compatibilityDetails = compatibility;
+            return true;
+        }
+
+        // 2. HTTPS检查
+        function checkHTTPS() {
+            const resultDiv = document.getElementById('https-result');
+
+            if (location.protocol === 'https:') {
+                resultDiv.innerHTML = '✅ HTTPS：使用安全连接';
+                resultDiv.className = 'test-section success';
+                results.https = true;
+            } else if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
+                resultDiv.innerHTML = '⚠️ 本地开发：localhost 支持摄像头';
+                resultDiv.className = 'test-section warning';
+                results.https = true;
+            } else {
+                resultDiv.innerHTML = '❌ HTTP：移动端需要 HTTPS';
+                resultDiv.className = 'test-section error';
+                results.https = false;
+            }
+        }
+
+        // 3. 权限测试
+        async function testCameraPermission() {
+            const resultDiv = document.getElementById('permission-result');
+            resultDiv.innerHTML = '测试中...';
+
+            try {
+                // 先停止任何现有流
+                if (testStream) {
+                    testStream.getTracks().forEach(track => track.stop());
+                }
+
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: true,
+                    audio: false
+                });
+
+                testStream = stream;
+                resultDiv.innerHTML = '✅ 权限已授予';
+                resultDiv.className = 'test-section success';
+                results.permission = true;
+
+                // 立即停止测试流
+                setTimeout(() => {
+                    if (testStream) {
+                        testStream.getTracks().forEach(track => track.stop());
+                        testStream = null;
+                    }
+                }, 1000);
+
+            } catch (err) {
+                console.error('权限测试失败:', err);
+
+                let errorMsg = '❌ 权限被拒绝：';
+                if (err.name === 'NotAllowedError') {
+                    errorMsg += '用户拒绝了摄像头权限';
+                } else if (err.name === 'NotFoundError') {
+                    errorMsg += '未找到摄像头设备';
+                } else {
+                    errorMsg += err.message;
+                }
+
+                resultDiv.innerHTML = errorMsg;
+                resultDiv.className = 'test-section error';
+                results.permission = false;
+            }
+        }
+
+        // 4. 摄像头功能测试
+        async function startCameraTest() {
+            const resultDiv = document.getElementById('camera-result');
+            const video = document.getElementById('testVideo');
+
+            resultDiv.innerHTML = '启动中...';
+
+            try {
+                // 停止现有流
+                if (testStream) {
+                    testStream.getTracks().forEach(track => track.stop());
+                }
+
+                const constraints = {
+                    video: {
+                        facingMode: 'environment',
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 }
+                    },
+                    audio: false
+                };
+
+                const stream = await navigator.mediaDevices.getUserMedia(constraints);
+                testStream = stream;
+
+                video.srcObject = stream;
+                video.style.display = 'block';
+                await video.play();
+
+                resultDiv.innerHTML = '✅ 摄像头正常工作';
+                resultDiv.className = 'test-section success';
+                results.camera = true;
+
+                // 检查设备信息
+                const devices = await navigator.mediaDevices.enumerateDevices();
+                const videoDevices = devices.filter(d => d.kind === 'videoinput');
+                console.log('可用摄像头:', videoDevices);
+
+            } catch (err) {
+                console.error('摄像头测试失败:', err);
+                resultDiv.innerHTML = `❌ 摄像头测试失败：${err.message}`;
+                resultDiv.className = 'test-section error';
+                results.camera = false;
+            }
+        }
+
+        function stopCameraTest() {
+            const video = document.getElementById('testVideo');
+            const resultDiv = document.getElementById('camera-result');
+
+            if (testStream) {
+                testStream.getTracks().forEach(track => track.stop());
+                testStream = null;
+            }
+
+            video.style.display = 'none';
+            video.srcObject = null;
+            resultDiv.innerHTML = '测试已停止';
+        }
+
+        // 显示结果
+        function updateResults() {
+            const resultsDiv = document.getElementById('results-content');
+            resultsDiv.textContent = JSON.stringify(results, null, 2);
+        }
+
+        // 页面加载时运行检查
+        window.addEventListener('load', function() {
+            applyPolyfills(); // 先应用polyfills
+            showPlatformInfo();
+            checkBrowserAPIs();
+            checkCompatibility();
+            checkHTTPS();
+            updateResults();
+        });
+
+        // 应用polyfills以支持旧版浏览器
+        function applyPolyfills() {
+            // 为不支持的浏览器添加MediaDevices API
+            if (!navigator.mediaDevices) {
+                navigator.mediaDevices = navigator.mediaDevices || {};
+            }
+
+            // 如果没有getUserMedia，尝试使用旧版API
+            if (!navigator.mediaDevices.getUserMedia) {
+                const oldAPI = navigator.getUserMedia ||
+                              navigator.webkitGetUserMedia ||
+                              navigator.mozGetUserMedia ||
+                              navigator.msGetUserMedia;
+
+                if (oldAPI) {
+                    navigator.mediaDevices.getUserMedia = function(constraints) {
+                        return new Promise(function(resolve, reject) {
+                            oldAPI.call(navigator, constraints, resolve, reject);
+                        });
+                    };
+                    console.log('✅ 已应用getUserMedia polyfill');
+                }
+            }
+
+            // 为enumerateDevices添加polyfill（如果可能）
+            if (!navigator.mediaDevices.enumerateDevices) {
+                navigator.mediaDevices.enumerateDevices = function() {
+                    return Promise.resolve([]);
+                };
+                console.log('⚠️ enumerateDevices polyfill: 返回空数组');
+            }
+        }
+
+        // 应用兼容性修复
+        function applyFixes() {
+            console.log('🔧 应用兼容性修复...');
+            const button = document.getElementById('fix-button');
+            button.textContent = '修复中...';
+            button.disabled = true;
+
+            try {
+                // 重新应用polyfills
+                applyPolyfills();
+
+                // 重新检查兼容性
+                setTimeout(() => {
+                    checkCompatibility();
+                    checkBrowserAPIs();
+                    updateResults();
+
+                    button.textContent = '✅ 修复完成';
+                    setTimeout(() => {
+                        button.textContent = '🔧 重新应用修复';
+                        button.disabled = false;
+                    }, 2000);
+                }, 500);
+
+            } catch (err) {
+                console.error('修复失败:', err);
+                button.textContent = '❌ 修复失败';
+                button.disabled = false;
+            }
+        }
+
+        // 监听结果变化
+        const observer = new MutationObserver(updateResults);
+        document.querySelectorAll('.test-section').forEach(section => {
+            observer.observe(section, { childList: true, subtree: true });
+        });
+    </script>
+</body>
+</html>
