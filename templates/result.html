@@ -96,7 +96,12 @@
                 <div style="display: flex; gap: 10px; align-items: center;">
                     <input type="text" id="manualPlateInput" placeholder="例如：湘A88888" style="flex: 1; padding: 8px; border: 1px solid #ced4da; border-radius: 4px; font-size: 1rem;" maxlength="10">
                     <button onclick="submitManualPlate()" class="btn-submit-manual" style="padding: 8px 16px; background: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer;">确认录入</button>
+                    <button onclick="debugCheck()" style="padding: 8px 16px; background: #ffc107; color: black; border: none; border-radius: 4px; cursor: pointer;">调试检查</button>
                     <button onclick="cancelManualInput()" style="padding: 8px 16px; background: #6c757d; color: white; border: none; border-radius: 4px; cursor: pointer;">取消</button>
+                </div>
+                <!-- 临时车牌提示区域 -->
+                <div id="tempPlateHint" style="display: none; margin-top: 8px; padding: 8px; background: #e3f2fd; border: 1px solid #2196f3; border-radius: 4px;">
+                    <span style="font-size: 0.9rem; color: #1565c0; font-weight: bold;">💡 临时车牌格式：临 + 大写字母 + 手机号后五位</span>
                 </div>
                 <div style="margin-top: 8px; font-size: 0.8rem; color: #6c757d;">
                     提示：输入正确的车牌号将覆盖识别结果并录入数据库
@@ -180,18 +185,57 @@
         // 手动输入车牌号功能
         // ==========================================
 
+        // 处理车牌输入事件
+        function handlePlateInput() {
+            const inputField = document.getElementById('manualPlateInput');
+            console.log('输入事件触发，当前值:', inputField.value);
+            checkTempPlateHint(inputField.value);
+        }
+
         // 显示手动输入区域
         function showManualInput() {
+            console.log('显示手动输入区域');
             const manualSection = document.getElementById('manualInputSection');
             const inputField = document.getElementById('manualPlateInput');
+            const hintSection = document.getElementById('tempPlateHint');
 
             manualSection.style.display = 'block';
+            hintSection.style.display = 'none'; // 默认隐藏提示
             inputField.focus();
 
             // 将当前识别的车牌号填入输入框
             const currentPlate = document.getElementById('plateDisplay').textContent.trim();
             if (currentPlate && currentPlate !== '未识别') {
                 inputField.value = currentPlate;
+                // 检查是否需要显示手机号输入
+                checkPhoneInputVisibility(currentPlate);
+            }
+
+            // 移除已存在的监听器，避免重复绑定
+            inputField.removeEventListener('input', handlePlateInput);
+            // 添加输入监听器
+            inputField.addEventListener('input', handlePlateInput);
+        }
+
+        // 调试函数 - 手动触发检查
+        function debugCheck() {
+            const inputField = document.getElementById('manualPlateInput');
+            console.log('手动触发检查，当前输入值:', inputField.value);
+            checkTempPlateHint(inputField.value);
+        }
+
+        // 检查是否需要显示临时车牌提示
+        function checkTempPlateHint(plateNumber) {
+            const hintSection = document.getElementById('tempPlateHint');
+            const trimmedPlate = plateNumber ? plateNumber.trim().toUpperCase() : '';
+            const startsWithLin = trimmedPlate.startsWith('临');
+
+            console.log(`车牌 "${plateNumber}" -> 处理后 "${trimmedPlate}" -> 以临开头: ${startsWithLin}`);
+
+            if (startsWithLin) {
+                hintSection.style.display = 'block';
+            } else {
+                hintSection.style.display = 'none';
             }
         }
 
@@ -199,8 +243,10 @@
         function cancelManualInput() {
             const manualSection = document.getElementById('manualInputSection');
             const inputField = document.getElementById('manualPlateInput');
+            const hintSection = document.getElementById('tempPlateHint');
 
             manualSection.style.display = 'none';
+            hintSection.style.display = 'none';
             inputField.value = '';
         }
 
@@ -214,10 +260,18 @@
 
             // 中国车牌号正则表达式
             // 支持：普通车牌(湘A88888)、新能源车牌(湘A88888D)、武警车牌(WA88888)等
-            const plateRegex = /^[京津沪渝冀豫云辽黑湘皖鲁新苏浙赣鄂桂甘晋蒙陕吉闽贵粤青藏川宁琼使领][A-HJ-NP-Z][A-HJ-NP-Z0-9]{4,5}[A-HJ-NP-Z0-9挂学警港澳使领]?$/;
+            const plateRegex = /^[京津沪渝冀豫云辽黑湘皖鲁新苏浙赣鄂桂甘晋蒙陕吉闽贵粤青藏川宁琼使临][A-HJ-NP-Z][A-HJ-NP-Z0-9]{4,5}[A-HJ-NP-Z0-9挂学警港澳使领]?$/;
 
             if (!plateRegex.test(plateNumber)) {
                 return { valid: false, message: '车牌号格式不正确，请输入正确的车牌号' };
+            }
+
+            // 如果车牌以"临"开头，验证格式：临+大写字母+5位数字
+            if (plateNumber.startsWith('临')) {
+                const tempPlateRegex = /^临[A-Z]\d{5}$/;
+                if (!tempPlateRegex.test(plateNumber)) {
+                    return { valid: false, message: '临时车牌格式错误，请输入：临 + 大写字母 + 手机号后五位（例如：临A12345）' };
+                }
             }
 
             return { valid: true, plateNumber: plateNumber };
@@ -255,6 +309,11 @@
                     manual_input: true,
                     original_plate: document.getElementById('plateDisplay').textContent.trim()
                 };
+
+                // 如果是临时车牌，提取手机号后五位（从车牌号的最后5位数字）
+                if (validation.plateNumber.startsWith('临')) {
+                    submitData.phone_last_five = validation.plateNumber.substring(validation.plateNumber.length - 5);
+                }
 
                 console.log('提交手动车牌号:', submitData);
 

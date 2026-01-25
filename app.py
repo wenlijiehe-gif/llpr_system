@@ -320,6 +320,7 @@ def manual_plate_entry():
         manual_input = data.get('manual_input', False)
         original_plate = data.get('original_plate', '')
         from_error_page = data.get('from_error_page', False)
+        phone_last_five = data.get('phone_last_five', '')  # 临时车牌的手机号后五位
 
         if not plate_number:
             return jsonify({'success': False, 'message': '车牌号不能为空'})
@@ -330,6 +331,8 @@ def manual_plate_entry():
             return jsonify({'success': False, 'message': '车牌号格式不正确'})
 
         print(f"🔧 手动录入车牌号: {plate_number} (原识别: {original_plate})")
+        if phone_last_five:
+            print(f"📱 临时车牌手机号后五位: {phone_last_five}")
 
         from modules import DataLayer
         dl = DataLayer()
